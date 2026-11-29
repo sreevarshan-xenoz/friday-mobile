@@ -15,20 +15,23 @@ object AskChatRule {
     /** One question and what came back. */
     data class Turn(val question: String, val answer: String)
 
+    /** The most characters of a shared text a follow-up takes along again: with the exchange it stays under the protocol's 4,000 (MAX_TEXT). */
+    const val CONTEXT_SHARED_CHARS = 2000
+
     /**
-     * The context text of an ask: the shared text on the first question, the
-     * exchange before it on a follow-up, else [NO_CONTEXT].
+     * The context text of an ask: the shared text (kept for every question
+     * about it) and, on a follow-up, the exchange before it; else [NO_CONTEXT].
      */
-    fun context(shared: String?, previous: Turn?): String = when {
-        previous != null -> {
-            val answer = previous.answer.trim().let {
-                if (it.length <= CONTEXT_ANSWER_CHARS) it else it.take(CONTEXT_ANSWER_CHARS).trimEnd() + "…"
-            }
-            "Earlier in this chat you were asked: ${previous.question.trim()}\nYou answered: $answer"
-        }
-        !shared.isNullOrBlank() -> shared
-        else -> NO_CONTEXT
+    fun context(shared: String?, previous: Turn?): String {
+        val quoted = shared?.takeIf { it.isNotBlank() }
+        if (previous == null) return quoted ?: NO_CONTEXT
+        val answer = cut(previous.answer.trim(), CONTEXT_ANSWER_CHARS)
+        val exchange = "Earlier in this chat you were asked: ${previous.question.trim()}\nYou answered: $answer"
+        return if (quoted == null) exchange else "Shared text:\n${cut(quoted, CONTEXT_SHARED_CHARS)}\n\n$exchange"
     }
+
+    private fun cut(text: String, max: Int): String =
+        if (text.length <= max) text else text.take(max).trimEnd() + "…"
 
     /** The question sent: what was typed, or nothing when sharing text with no words. */
     fun question(typed: String): String? = typed.trim().takeIf { it.isNotEmpty() }

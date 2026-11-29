@@ -16,8 +16,12 @@ class AskChatRuleTest {
 
     @Test
     fun aFollowUpCarriesTheExchangeBeforeIt() {
-        val c = AskChatRule.context("ignored once chatting", AskChatRule.Turn(" why? ", " because "))
+        val c = AskChatRule.context(null, AskChatRule.Turn(" why? ", " because "))
         assertEquals("Earlier in this chat you were asked: why?\nYou answered: because", c)
+        // A follow-up about shared text keeps the text.
+        val s = AskChatRule.context("the link", AskChatRule.Turn("why?", "because"))
+        assertTrue(s.startsWith("Shared text:\nthe link\n\n"))
+        assertTrue(s.endsWith("You answered: because"))
     }
 
     @Test

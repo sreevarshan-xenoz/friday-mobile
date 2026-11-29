@@ -74,7 +74,7 @@ class AskFridayActivity : ComponentActivity() {
             add(ChatMessage.Kind.Shared, shared.orEmpty())
         }
         add(ChatMessage.Kind.Me, question ?: getString(R.string.ask_chat_default_question))
-        val context = AskChatRule.context(if (sharedSent) null else shared, previous)
+        val context = AskChatRule.context(shared, previous)
         sharedSent = true
         run(context, question)
     }

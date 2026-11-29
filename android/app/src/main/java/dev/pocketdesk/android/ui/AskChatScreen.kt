@@ -14,10 +14,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -45,6 +44,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -104,8 +107,7 @@ fun AskChatScreen(
         Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
-            .systemBarsPadding()
-            .imePadding(),
+            .safeDrawingPadding(),
     ) {
         Row(
             Modifier.fillMaxWidth().padding(start = 4.dp, end = 16.dp, top = 6.dp, bottom = 6.dp),
@@ -157,7 +159,7 @@ fun AskChatScreen(
                         ChatMessage.Kind.Error -> ErrorBubble(m.text, onRetry)
                     }
                 }
-                if (thinking) item(key = "thinking") { ThinkingBubble() }
+                if (thinking) item(key = "thinking") { ThinkingBubble(stringResource(R.string.ask_friday_asking, computer)) }
             }
         }
 
@@ -286,12 +288,16 @@ private fun ErrorBubble(text: String, onRetry: () -> Unit) {
 
 /** Three dots that pulse one after another while the computer answers. */
 @Composable
-private fun ThinkingBubble() {
+private fun ThinkingBubble(said: String) {
     val transition = rememberInfiniteTransition(label = "thinking")
     Row(
         Modifier
             .clip(FridayShape)
             .background(MaterialTheme.colorScheme.surfaceContainerHighest)
+            .semantics(mergeDescendants = true) {
+                contentDescription = said
+                liveRegion = LiveRegionMode.Polite
+            }
             .padding(horizontal = 16.dp, vertical = 14.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
