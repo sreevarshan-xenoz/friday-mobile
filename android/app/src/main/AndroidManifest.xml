@@ -402,6 +402,18 @@
             </intent-filter>
         </service>
 
+        <!-- The last computer's FRIDAY, asked from Quick Settings. -->
+        <service
+            android:name=".shortcuts.AskTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_stat_pocketdesk"
+            android:label="@string/ask_friday_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
         <!-- G6: the last computer's music, played or paused from Quick Settings. -->
         <service
             android:name=".shortcuts.MediaTileService"
