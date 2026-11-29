@@ -14,6 +14,12 @@ FRIDAY Mobile is FRIDAY's phone app: your Linux or Windows computer on your Andr
 
 `SHA256SUMS` lists every file's checksum (`sha256sum -c SHA256SUMS`).
 
+## What's new in 0.12.0
+
+- **Ask FRIDAY from Quick Settings:** add the "Ask FRIDAY" tile; one tap opens a question box (behind the lock too) and the answer comes back there. It is the share sheet's Ask FRIDAY with nothing shared, so the permission on the computer is the same.
+- **`friday-mobile doctor`:** on the computer, says what stops a phone reaching it (server not running, no phone paired, no way in from outside, a key not bound, a phone silent for 30 minutes) and what to do. `--json` for scripts; exit 1 when something is broken.
+- **The store listing says FRIDAY Mobile** (F-Droid draft, title and description).
+
 ## What's new in 0.11.1
 
 - **The Android app starts again:** 0.11.0 closed at launch on phones, with "FRIDAY Mobile keeps stopping" (0.10.0 was built the same way). The release build had dropped a piece the app's background jobs need. If you installed one of those, install this APK over it.
