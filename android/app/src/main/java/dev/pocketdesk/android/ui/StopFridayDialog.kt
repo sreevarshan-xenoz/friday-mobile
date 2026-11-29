@@ -32,14 +32,23 @@ fun StopFridayDialog(host: HostStore.Host, onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
     val computer = HostStore.shownName(context, host.address)
     var sending by remember { mutableStateOf(false) }
-    var said by remember { mutableStateOf<String?>(null) }
+    // How it went: FRIDAY's own words, or a reason, put into words below.
+    var outcome by remember { mutableStateOf<StopOutcome?>(null) }
+    val said = when (val o = outcome) {
+        null -> null
+        is StopOutcome.Said -> o.text
+        StopOutcome.NotAllowed -> stringResource(R.string.ask_not_allowed, computer)
+        StopOutcome.NotInstalled -> stringResource(R.string.stop_friday_not_installed, computer)
+        StopOutcome.TimedOut -> stringResource(R.string.stop_friday_timed_out, computer)
+        is StopOutcome.Failed -> stringResource(R.string.share_failed, o.plain)
+    }
     AlertDialog(
         onDismissRequest = { if (!sending) onDismiss() },
         title = { Text(stringResource(R.string.stop_friday_title, computer)) },
         text = {
             when {
                 sending -> CircularProgressIndicator()
-                said != null -> Text(said!!)
+                said != null -> Text(said)
                 else -> Text(stringResource(R.string.stop_friday_body))
             }
         },
@@ -52,11 +61,12 @@ fun StopFridayDialog(host: HostStore.Host, onDismiss: () -> Unit) {
                         scope.launch {
                             val result = withContext(Dispatchers.IO) { RustCore.sendPanic(host.address, host.controlPort) }
                             sending = false
-                            said = result.getOrNull() ?: when (result.exceptionOrNull()?.message?.trim()) {
-                                "not_allowed" -> context.getString(R.string.ask_not_allowed, computer)
-                                "not_installed" -> context.getString(R.string.stop_friday_not_installed, computer)
-                                "timed_out" -> context.getString(R.string.stop_friday_timed_out, computer)
-                                else -> context.getString(R.string.share_failed, context.plainErrorText(result.exceptionOrNull()?.message))
+                            val reason = result.exceptionOrNull()?.message
+                            outcome = result.getOrNull()?.let { StopOutcome.Said(it) } ?: when (reason?.trim()) {
+                                "not_allowed" -> StopOutcome.NotAllowed
+                                "not_installed" -> StopOutcome.NotInstalled
+                                "timed_out" -> StopOutcome.TimedOut
+                                else -> StopOutcome.Failed(context.plainErrorText(reason))
                             }
                         }
                     },
@@ -69,4 +79,12 @@ fun StopFridayDialog(host: HostStore.Host, onDismiss: () -> Unit) {
             if (said == null) TextButton(enabled = !sending, onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) }
         },
     )
+}
+
+private sealed interface StopOutcome {
+    data class Said(val text: String) : StopOutcome
+    data object NotAllowed : StopOutcome
+    data object NotInstalled : StopOutcome
+    data object TimedOut : StopOutcome
+    data class Failed(val plain: String) : StopOutcome
 }
