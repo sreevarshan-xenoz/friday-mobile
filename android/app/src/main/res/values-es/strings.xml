@@ -1057,6 +1057,12 @@
     <string name="ask_chat_sharing">Compartiendo</string>
     <string name="ask_chat_retry">Reintentar</string>
     <string name="ask_chat_default_question">¿De qué trata esto?</string>
+    <string name="ask_log_title">Respuestas recientes</string>
+    <string name="ask_log_link_summary">Las preguntas y aprobaciones que respondió este teléfono</string>
+    <string name="ask_log_summary">A qué dijo Sí o No este teléfono: las preguntas del equipo y las aprobaciones que pidió. Se guarda solo en este teléfono y nunca se envía.</string>
+    <string name="ask_log_keep">Guardar esta lista</string>
+    <string name="ask_log_empty">Aún no hay respuestas.</string>
+    <string name="ask_log_clear">Borrar</string>
     <string name="channel_ask_friday">Preguntar a FRIDAY</string>
     <string name="channel_ask_friday_desc">Respuestas de FRIDAY.</string>
     <string name="ask_not_allowed">Este teléfono no puede preguntar a FRIDAY en %1$s. Activa Preguntar a FRIDAY para él en FRIDAY Mobile del equipo (Dispositivos).</string>

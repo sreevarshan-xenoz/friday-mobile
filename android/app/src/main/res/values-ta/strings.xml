@@ -1047,6 +1047,12 @@
     <string name="ask_chat_sharing">பகிர்கிறது</string>
     <string name="ask_chat_retry">மீண்டும் முயலவும்</string>
     <string name="ask_chat_default_question">இது எதைப் பற்றியது?</string>
+    <string name="ask_log_title">சமீபத்திய பதில்கள்</string>
+    <string name="ask_log_link_summary">இந்த ஃபோன் பதிலளித்த கேள்விகளும் ஒப்புதல்களும்</string>
+    <string name="ask_log_summary">இந்த ஃபோன் எதற்கு ஆம் அல்லது இல்லை என்றது: கணினியின் கேள்விகளும் அது கேட்ட ஒப்புதல்களும். இந்த ஃபோனில் மட்டும் வைக்கப்படும், எங்கும் அனுப்பப்படாது.</string>
+    <string name="ask_log_keep">இந்தப் பட்டியலை வைத்திரு</string>
+    <string name="ask_log_empty">இன்னும் எதற்கும் பதிலளிக்கவில்லை.</string>
+    <string name="ask_log_clear">அழி</string>
     <string name="channel_ask_friday">FRIDAY இடம் கேட்கவும்</string>
     <string name="channel_ask_friday_desc">FRIDAY இன் பதில்கள்.</string>
     <string name="ask_not_allowed">இந்த ஃபோன் %1$s இல் FRIDAY இடம் கேட்க அனுமதி இல்லை. கணினியில் உள்ள FRIDAY Mobile இல் (சாதனங்கள்) இதற்கு FRIDAY இடம் கேட்கவும் என்பதை இயக்கவும்.</string>
