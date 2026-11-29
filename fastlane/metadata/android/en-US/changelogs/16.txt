@@ -1,0 +1,3 @@
+* Ask FRIDAY from Quick Settings: one tap opens a question box and the answer comes back there.
+* friday-mobile doctor on the computer says what stops a phone reaching it.
+* The store listing says FRIDAY Mobile.
