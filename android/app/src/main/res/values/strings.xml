@@ -1058,6 +1058,12 @@
     <string name="ask_friday_copy">Copy</string>
     <string name="ask_friday_copied">Copied to clipboard</string>
     <string name="ask_friday_close">Close</string>
+    <string name="ask_chat_close">Close</string>
+    <string name="ask_chat_on">on %1$s</string>
+    <string name="ask_chat_empty">Ask FRIDAY anything. It answers from %1$s.</string>
+    <string name="ask_chat_sharing">Sharing</string>
+    <string name="ask_chat_retry">Try again</string>
+    <string name="ask_chat_default_question">What is this about?</string>
     <string name="channel_ask_friday">Ask FRIDAY</string>
     <string name="channel_ask_friday_desc">Answers from FRIDAY.</string>
     <string name="ask_not_allowed">This phone may not ask FRIDAY on %1$s. Turn on Ask FRIDAY for it in FRIDAY Mobile on the computer (Devices).</string>

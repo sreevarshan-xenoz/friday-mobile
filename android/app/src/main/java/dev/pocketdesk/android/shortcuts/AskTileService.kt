@@ -5,15 +5,13 @@ import android.content.Intent
 import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
-import dev.pocketdesk.android.AskShare
 import dev.pocketdesk.android.HostStore
 import dev.pocketdesk.android.R
-import dev.pocketdesk.android.ShareActivity
+import dev.pocketdesk.android.ask.AskFridayActivity
 
 /**
  * Quick Settings tile: ask FRIDAY on the last computer from the shade, with
- * no app open. A tap opens the question box (the share sheet's "Ask FRIDAY"
- * dialog, with nothing shared) and its answer comes back there. With no
+ * no app open. A tap opens the Ask FRIDAY chat, where the answer comes back. With no
  * computer saved, the subtitle says so and a tap opens the app to add one.
  */
 class AskTileService : TileService() {
@@ -32,10 +30,13 @@ class AskTileService : TileService() {
     override fun onClick() {
         super.onClick()
         val go = {
-            val intent = if (HostStore.lastHost(this) == null) {
+            val host = HostStore.lastHost(this)
+            val intent = if (host == null) {
                 Shortcuts.connectLast(this)
             } else {
-                Intent(this, ShareActivity::class.java).setAction(AskShare.ACTION_TYPED)
+                Intent(this, AskFridayActivity::class.java)
+                    .putExtra(AskFridayActivity.EXTRA_ADDRESS, host.address)
+                    .putExtra(AskFridayActivity.EXTRA_PORT, host.controlPort)
             }.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                 startActivityAndCollapse(
