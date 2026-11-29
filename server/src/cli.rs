@@ -53,6 +53,14 @@ pub enum Commands {
         #[arg(long)]
         json: bool,
     },
+    /// Say what stops a phone reaching this computer and what to do about
+    /// it: the server, the way in from outside, each phone's key and whether
+    /// its app has gone quiet. Exit codes: 0 nothing broken, 1 something is
+    Doctor {
+        /// Print the findings as the local API's JSON
+        #[arg(long)]
+        json: bool,
+    },
     /// List the paired phones: what each may do, whether a key is bound to
     /// it, and whether it is in a session now
     Devices {

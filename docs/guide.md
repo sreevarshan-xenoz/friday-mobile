@@ -810,6 +810,7 @@ The helper serves one thing: "send the magic packet for this computer". It answe
 | `friday-mobile start` | Start the server daemon |
 | `friday-mobile stop` | Stop the running daemon |
 | `friday-mobile status [--json]` | Show connection status, with how the Bluetooth fallback stands ("Bluetooth: listening", "no radio", "off", or "Windows only for now"); `--json` gives the server, the phones in a session, the internet endpoint and the Bluetooth fallback |
+| `friday-mobile doctor [--json]` | Say what stops a phone reaching this computer (server not running, no phone paired, no way in from outside, a key not bound, a phone silent for 30 minutes) and what to do about it; exit 1 when something is broken |
 | `friday-mobile devices [--json]` | List the paired phones, what each may do, and whether each is in a session |
 | `friday-mobile send <phone>[,<phone>…] <path> [--wait SECONDS]` | Send a file or folder to a phone, or to several (or a file or folder to a paired computer), as the desktop app's Files page does; the exit code says how it went |
 | `friday-mobile sent` / `received [--count N] [--json]` | The Files page's two lists |

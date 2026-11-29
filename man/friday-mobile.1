@@ -27,6 +27,9 @@ fallback, as the local
 API's JSON (see
 .IR docs/local-api.md ).
 .TP
+.B doctor [\-\-json]
+Say what stops a phone reaching this computer and what to do: the server, the way in from outside, each phone's key, and a phone whose app has gone quiet. Exit status 1 when something is broken.
+.TP
 .B devices [\-\-json]
 List the paired phones: what each may do, whether a key is bound, whether
 it is in a session now, its battery, and what it plays
