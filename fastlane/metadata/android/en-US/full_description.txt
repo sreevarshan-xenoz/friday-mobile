@@ -1,6 +1,6 @@
-Pocketdesk puts your Linux or Windows computer on your phone. You see its screen live, use it with touch, a trackpad and your phone's keyboard, move files and folders both ways, and share the clipboard, between your phone and your own computer: no account and no cloud service in the middle.
+FRIDAY Mobile puts your Linux or Windows computer on your phone. You see its screen live, use it with touch, a trackpad and your phone's keyboard, move files and folders both ways, and share the clipboard, between your phone and your own computer: no account and no cloud service in the middle.
 
-It needs the Pocketdesk program running on the computer (free software too, from the same project). Pair the phone once by scanning the code the computer shows.
+It needs the FRIDAY Mobile program, or FRIDAY itself, running on the computer (free software too, from the same project). Pair the phone once by scanning the code the computer shows.
 
 <b>What it does</b>
 <ul>
@@ -24,4 +24,4 @@ It needs the Pocketdesk program running on the computer (free software too, from
 <li>No accounts, no analytics, no ads.</li>
 </ul>
 
-Pocketdesk is free software under the MIT or Apache-2.0 licence.
+FRIDAY Mobile is free software under the AGPL-3.0 licence.
