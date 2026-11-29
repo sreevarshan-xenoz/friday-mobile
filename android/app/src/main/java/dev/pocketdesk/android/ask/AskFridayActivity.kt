@@ -32,7 +32,7 @@ class AskFridayActivity : ComponentActivity() {
     private val messages = mutableStateListOf<ChatMessage>()
     private var thinking by mutableStateOf(false)
     private var nextId = 0L
-    private var previous: AskChatRule.Turn? = null
+    private val history = mutableListOf<AskChatRule.Turn>()
     private var lastRequest: Pair<String?, String?>? = null // context, question
     private var address = ""
     private var port = 0
@@ -74,7 +74,7 @@ class AskFridayActivity : ComponentActivity() {
             add(ChatMessage.Kind.Shared, shared.orEmpty())
         }
         add(ChatMessage.Kind.Me, question ?: getString(R.string.ask_chat_default_question))
-        val context = AskChatRule.context(shared, previous)
+        val context = AskChatRule.context(shared, history)
         sharedSent = true
         run(context, question)
     }
@@ -95,7 +95,7 @@ class AskFridayActivity : ComponentActivity() {
                 thinking = false
                 val answer = result.getOrNull()
                 if (answer != null) {
-                    previous = AskChatRule.Turn(asked, answer)
+                    history.add(AskChatRule.Turn(asked, answer))
                     if (isFinishing || isDestroyed) AskAnswerNotification.post(applicationContext, answer)
                     else add(ChatMessage.Kind.Friday, answer)
                 } else if (!isFinishing && !isDestroyed) {
