@@ -16,7 +16,7 @@ object AskChatRule {
     /** The most characters of a shared text a follow-up takes along again. */
     const val CONTEXT_SHARED_CHARS = 1500
 
-    /** What the computer is told when there is nothing to quote. */
+    /** What the computer is told when there is nothing to quote; it then sends the question alone (core's friday_ask NO_CONTEXT). */
     const val NO_CONTEXT = "No extra context."
 
     /** One question and what came back. */
