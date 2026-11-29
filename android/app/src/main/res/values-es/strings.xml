@@ -1051,6 +1051,12 @@
     <string name="ask_friday_copy">Copiar</string>
     <string name="ask_friday_copied">Copiado al portapapeles</string>
     <string name="ask_friday_close">Cerrar</string>
+    <string name="ask_chat_close">Cerrar</string>
+    <string name="ask_chat_on">en %1$s</string>
+    <string name="ask_chat_empty">Pregúntale lo que quieras a FRIDAY. Responde desde %1$s.</string>
+    <string name="ask_chat_sharing">Compartiendo</string>
+    <string name="ask_chat_retry">Reintentar</string>
+    <string name="ask_chat_default_question">¿De qué trata esto?</string>
     <string name="channel_ask_friday">Preguntar a FRIDAY</string>
     <string name="channel_ask_friday_desc">Respuestas de FRIDAY.</string>
     <string name="ask_not_allowed">Este teléfono no puede preguntar a FRIDAY en %1$s. Activa Preguntar a FRIDAY para él en FRIDAY Mobile del equipo (Dispositivos).</string>
