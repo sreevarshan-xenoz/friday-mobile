@@ -29,6 +29,7 @@ pub mod fit_screen;
 // The fuzz targets' entry points (`fuzz/`), only under `cargo fuzz`.
 #[cfg(target_os = "linux")]
 pub mod attestation;
+pub mod doctor;
 #[cfg(fuzzing)]
 pub mod fuzzing;
 pub mod gamepad_pad;

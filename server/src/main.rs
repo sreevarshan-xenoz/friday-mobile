@@ -158,6 +158,7 @@ async fn run(command: cli::Commands, config: config::Config) -> Result<()> {
         cli::Commands::Stop => service::stop().await,
         cli::Commands::Status { json: false } => service::print_status().await,
         cli::Commands::Status { json: true } => local_api::print_status(),
+        cli::Commands::Doctor { json } => std::process::exit(doctor::run(json)?),
         cli::Commands::Devices { json } => local_api::print_devices(json),
         cli::Commands::PhoneCommand {
             phone,
