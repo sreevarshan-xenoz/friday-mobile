@@ -14,6 +14,11 @@ FRIDAY Mobile is FRIDAY's phone app: your Linux or Windows computer on your Andr
 
 `SHA256SUMS` lists every file's checksum (`sha256sum -c SHA256SUMS`).
 
+## What's new in 0.12.1
+
+- **Ask FRIDAY is a chat:** the Quick Settings tile and the share sheet's Ask FRIDAY open a chat in the app's colours. Your question and FRIDAY's answer stay in the thread, follow-ups carry the recent exchanges (as many as fit), answers are selectable with Copy, and a failed ask says why with Try again. Closed before the answer? It comes as a notification.
+- **Real answers from the tile:** 0.12.0's tile sent your words as text to summarise, so answers came back as short summaries; they now go as the question.
+
 ## What's new in 0.12.0
 
 - **Ask FRIDAY from Quick Settings:** add the "Ask FRIDAY" tile; one tap opens a question box (behind the lock too) and the answer comes back there. It is the share sheet's Ask FRIDAY with nothing shared, so the permission on the computer is the same.

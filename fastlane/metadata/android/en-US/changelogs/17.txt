@@ -1,0 +1,2 @@
+* Ask FRIDAY is now a chat in the app's colours: ask, get the answer in the thread, and follow up.
+* Your typed question is sent as the question, so answers are full replies, not short summaries.
