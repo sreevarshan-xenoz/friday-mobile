@@ -14,6 +14,13 @@ FRIDAY Mobile is FRIDAY's phone app: your Linux or Windows computer on your Andr
 
 `SHA256SUMS` lists every file's checksum (`sha256sum -c SHA256SUMS`).
 
+## What's new in 0.12.2
+
+- **Stop FRIDAY from the phone:** a computer card's menu → Stop FRIDAY asks, then runs FRIDAY's panic switch on that computer (coding agents, standing tasks, voice, screen recall, clips and captions stop until turned back on there). Needs the Ask FRIDAY permission and FRIDAY installed on the computer.
+- **Recent answers:** Settings → Recent answers lists the last 50 questions and approvals this phone answered (with the command for approvals), kept only on the phone; a switch and Clear.
+- **Ask FRIDAY, cleaner:** a typed question with nothing shared reaches FRIDAY alone, without an empty context block.
+- **Security:** curve25519-dalek 5.1.0 (RUSTSEC-2026-0620).
+
 ## What's new in 0.12.1
 
 - **Ask FRIDAY is a chat:** the Quick Settings tile and the share sheet's Ask FRIDAY open a chat in the app's colours. Your question and FRIDAY's answer stay in the thread, follow-ups carry the recent exchanges (as many as fit), answers are selectable with Copy, and a failed ask says why with Try again. Closed before the answer? It comes as a notification.

@@ -1,0 +1,3 @@
+* Stop FRIDAY from the phone: a computer card's menu runs FRIDAY's panic switch there.
+* Settings > Recent answers: the questions and approvals this phone answered, kept only on it.
+* A security fix in a cryptography library.
