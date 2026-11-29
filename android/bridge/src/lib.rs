@@ -1843,6 +1843,19 @@ pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeSendAsk
     to_jstring(&mut env, json)
 }
 
+/// Stop FRIDAY on the computer (its panic switch): `{"ok": "what FRIDAY said"}` or `{"error": reason}`.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeSendPanic(
+    mut env: JNIEnv<'_>,
+    _class: JClass<'_>,
+    address: JString<'_>,
+    port: jint,
+) -> jstring {
+    let address = jstring_to_string(&mut env, &address);
+    let json = envelope(RUNTIME.block_on(friday_ask::send_panic(address, port as u16)));
+    to_jstring(&mut env, json)
+}
+
 /// The computer's state (F2): `{"ok": "{\"cpu\", \"memory\", ...}"}`.
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeSystemState(
