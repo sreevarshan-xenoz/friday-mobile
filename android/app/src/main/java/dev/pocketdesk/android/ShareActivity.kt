@@ -73,6 +73,12 @@ class ShareActivity : ComponentActivity() {
             ShortcutPlan.Share.NotAllowed -> return done(getString(R.string.share_choosing_off))
         }
 
+        // The Quick Settings "Ask FRIDAY" tile: a question typed here, no shared text.
+        if (intent.action == AskShare.ACTION_TYPED) {
+            window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)
+            return askFriday(host, null)
+        }
+
         // N2: text selected in another app ("To computer" in its menu) goes
         // to the computer's clipboard; the selection is left as it was.
         if (intent.action == Intent.ACTION_PROCESS_TEXT) {
@@ -185,7 +191,8 @@ class ShareActivity : ComponentActivity() {
         }.start()
     }
 
-    private fun askFriday(host: HostStore.Host, text: String) {
+    /** [text] is what was shared; null when the question is all there is (the tile). */
+    private fun askFriday(host: HostStore.Host, text: String?) {
         val input = android.widget.EditText(this).apply {
             hint = getString(R.string.ask_friday_question_hint)
             isSingleLine = false
@@ -204,13 +211,19 @@ class ShareActivity : ComponentActivity() {
             .setPositiveButton(R.string.ask_friday_action) { _, _ ->
                 asking = true
                 val question = input.text?.toString()?.takeIf { it.isNotBlank() }
+                // Typed with nothing shared: the question is the text.
+                val sent = text ?: question
+                if (sent == null) {
+                    finish()
+                    return@setPositiveButton
+                }
                 val progress = android.app.AlertDialog.Builder(this)
                     .setMessage(getString(R.string.ask_friday_asking, HostStore.shownName(this, host.address)))
                     .setCancelable(false)
                     .show()
 
                 Thread {
-                    val result = RustCore.sendAsk(host.address, host.controlPort, text, question)
+                    val result = RustCore.sendAsk(host.address, host.controlPort, sent, if (text == null) null else question)
                     runOnUiThread {
                         runCatching { progress.dismiss() }
                         if (result.isSuccess) {
