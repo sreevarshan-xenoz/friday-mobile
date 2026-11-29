@@ -1064,6 +1064,12 @@
     <string name="ask_chat_sharing">Sharing</string>
     <string name="ask_chat_retry">Try again</string>
     <string name="ask_chat_default_question">What is this about?</string>
+    <string name="ask_log_title">Recent answers</string>
+    <string name="ask_log_link_summary">The questions and approvals this phone answered</string>
+    <string name="ask_log_summary">What this phone said Yes or No to: the computer\'s questions and the approvals it asked for. Kept only on this phone, never sent.</string>
+    <string name="ask_log_keep">Keep this list</string>
+    <string name="ask_log_empty">Nothing answered yet.</string>
+    <string name="ask_log_clear">Clear</string>
     <string name="channel_ask_friday">Ask FRIDAY</string>
     <string name="channel_ask_friday_desc">Answers from FRIDAY.</string>
     <string name="ask_not_allowed">This phone may not ask FRIDAY on %1$s. Turn on Ask FRIDAY for it in FRIDAY Mobile on the computer (Devices).</string>

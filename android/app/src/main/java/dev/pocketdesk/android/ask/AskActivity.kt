@@ -76,6 +76,9 @@ class AskActivity : ComponentActivity() {
     private lateinit var question: String
     private var expiresUnix = 0L
     private var approval: ApproveRule.Approval? = null
+    // What the answer log keeps (AskLog): the question, or the request and its command.
+    private var logComputer = ""
+    private var logWhat = ""
 
     /** The screen lock's own screen, below Android 11. */
     private val confirm = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
@@ -98,6 +101,17 @@ class AskActivity : ComponentActivity() {
         if (intent.hasExtra(Asks.EXTRA_APPROVE) && approval == null) return finish()
         val asked = approval
         val computer = HostStore.shownName(this, host)
+        logComputer = computer
+        logWhat = if (asked == null) {
+            question
+        } else {
+            val headline = when {
+                asked.pin -> getString(R.string.approve_pin, computer, asked.user)
+                asked.unlock -> getString(R.string.approve_unlock, asked.user)
+                else -> getString(R.string.approve_admin, asked.service, asked.user)
+            }
+            if (asked.command.isEmpty()) headline else "$headline: ${asked.command}"
+        }
         val until = DateFormat.getTimeFormat(this).format(Date(expiresUnix * 1000))
         setContent {
             PocketdeskTheme {
@@ -381,6 +395,10 @@ class AskActivity : ComponentActivity() {
             sending = false
             sent.onSuccess {
                 Asks.cancel(this@AskActivity, id)
+                AskLog.record(
+                    this@AskActivity,
+                    AskLog.Entry(System.currentTimeMillis(), logComputer, logWhat, yes, approval != null),
+                )
                 // For the device checks; never the question.
                 Log.i(TAG, "answered ${if (yes) "yes" else "no"}")
                 Toast.makeText(this@AskActivity, getString(R.string.ask_sent), Toast.LENGTH_SHORT).show()

@@ -72,6 +72,7 @@ private const val SEARCH_CHARS = 64
 fun SettingsScreen(onBack: () -> Unit, initialQuery: String = "") {
     val context = LocalContext.current
     Prefs.observedVersion()
+    var showAskLog by remember { mutableStateOf(false) }
 
     // A background feature runs from the notification listener, which keeps
     // the link while the app is away: turning one on asks for its access.
@@ -392,6 +393,8 @@ fun SettingsScreen(onBack: () -> Unit, initialQuery: String = "") {
                 )
                 // Approve with my phone: sudo, polkit, the lock screen.
                 ApproveSetting()
+                // What this phone answered, kept only on it.
+                SettingLink(stringResource(R.string.ask_log_title), stringResource(R.string.ask_log_link_summary)) { showAskLog = true }
                 // Item 9: a Wear OS watch's buttons, over Bluetooth.
                 WatchSetting()
                 // L4: the dialer opens with a number the computer sends.
@@ -730,6 +733,7 @@ fun SettingsScreen(onBack: () -> Unit, initialQuery: String = "") {
             }
         }
     }
+    if (showAskLog) AskLogSheet { showAskLog = false }
 }
 
 /**
