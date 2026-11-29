@@ -22,6 +22,10 @@ pub const MAX_ANSWER_BYTES: usize = 16 * 1024;
 /// The most characters an error detail keeps.
 pub const MAX_DETAIL: usize = 300;
 
+/// What the phone's Ask FRIDAY chat sends as the text when nothing was
+/// shared (the text cannot be empty): the question then goes alone.
+pub const NO_CONTEXT: &str = "No extra context.";
+
 /// Default prompt when no question is given.
 pub const DEFAULT_QUESTION: &str = "What is this about? Answer briefly.";
 
@@ -98,6 +102,11 @@ pub fn request_text(text: &str, question: Option<&str>) -> String {
         Some(q) if !q.trim().is_empty() => q.trim(),
         _ => DEFAULT_QUESTION,
     };
+    // A typed question with nothing shared: no empty context block for
+    // FRIDAY to read (and spend tokens on).
+    if text.trim() == NO_CONTEXT && question.is_some_and(|q| !q.trim().is_empty()) {
+        return q.to_string();
+    }
     format!("{q}\n\nUse this text as context:\n\"\"\"\n{text}\n\"\"\"")
 }
 
@@ -220,6 +229,11 @@ mod tests {
             without_q,
             "What is this about? Answer briefly.\n\nUse this text as context:\n\"\"\"\nHere is some context\n\"\"\""
         );
+
+        // The phone chat's typed question with nothing shared goes alone.
+        assert_eq!(request_text(NO_CONTEXT, Some(" Hi? ")), "Hi?");
+        // Without a question the placeholder is still the context.
+        assert!(request_text(NO_CONTEXT, None).contains(NO_CONTEXT));
 
         let empty_q = request_text(text, Some("   "));
         assert_eq!(
