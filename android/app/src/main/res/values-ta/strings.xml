@@ -1041,6 +1041,12 @@
     <string name="ask_friday_copy">நகலெடு</string>
     <string name="ask_friday_copied">கிளிப்போர்டுக்கு நகலெடுக்கப்பட்டது</string>
     <string name="ask_friday_close">மூடு</string>
+    <string name="ask_chat_close">மூடு</string>
+    <string name="ask_chat_on">%1$s இல்</string>
+    <string name="ask_chat_empty">FRIDAY இடம் எதையும் கேளுங்கள். அது %1$s இலிருந்து பதிலளிக்கும்.</string>
+    <string name="ask_chat_sharing">பகிர்கிறது</string>
+    <string name="ask_chat_retry">மீண்டும் முயலவும்</string>
+    <string name="ask_chat_default_question">இது எதைப் பற்றியது?</string>
     <string name="channel_ask_friday">FRIDAY இடம் கேட்கவும்</string>
     <string name="channel_ask_friday_desc">FRIDAY இன் பதில்கள்.</string>
     <string name="ask_not_allowed">இந்த ஃபோன் %1$s இல் FRIDAY இடம் கேட்க அனுமதி இல்லை. கணினியில் உள்ள FRIDAY Mobile இல் (சாதனங்கள்) இதற்கு FRIDAY இடம் கேட்கவும் என்பதை இயக்கவும்.</string>

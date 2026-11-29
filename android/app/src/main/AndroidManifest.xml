@@ -170,6 +170,14 @@
                 android:resource="@xml/shortcuts" />
         </activity>
 
+        <!-- Ask FRIDAY as a chat: from the Quick Settings tile and the share sheet. -->
+        <activity
+            android:name=".ask.AskFridayActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
+            android:exported="false"
+            android:label="@string/ask_friday_label"
+            android:windowSoftInputMode="adjustResize" />
+
         <activity
             android:name=".ShareActivity"
             android:exported="true"

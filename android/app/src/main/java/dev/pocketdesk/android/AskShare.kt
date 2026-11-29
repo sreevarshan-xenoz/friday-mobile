@@ -13,9 +13,6 @@ object AskShare {
     /** The manifest's "Ask FRIDAY" alias of the share screen. */
     const val ALIAS = "dev.pocketdesk.android.AskFriday"
 
-    /** The Quick Settings tile's intent action: a question typed on the phone, nothing shared. */
-    const val ACTION_TYPED = "dev.pocketdesk.android.action.ASK_TYPED"
-
     private fun component(ctx: Context) = ComponentName(ctx.packageName, ALIAS)
 
     /** Whether the share sheet offers it; on until turned off. */
