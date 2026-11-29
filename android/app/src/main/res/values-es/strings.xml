@@ -1063,6 +1063,12 @@
     <string name="ask_log_keep">Guardar esta lista</string>
     <string name="ask_log_empty">Aún no hay respuestas.</string>
     <string name="ask_log_clear">Borrar</string>
+    <string name="card_stop_friday">Detener FRIDAY</string>
+    <string name="stop_friday_title">¿Detener FRIDAY en %1$s?</string>
+    <string name="stop_friday_body">Su interruptor de pánico: los agentes de código, las tareas programadas, la voz, el registro de pantalla, los recortes y los subtítulos se detienen de inmediato y siguen apagados hasta que vuelvas a encender FRIDAY en el equipo (Super+Ctrl+Mayús+Esc o friday panic off).</string>
+    <string name="stop_friday_confirm">Detener FRIDAY</string>
+    <string name="stop_friday_not_installed">FRIDAY no está instalado en %1$s, así que no hay nada que detener.</string>
+    <string name="stop_friday_timed_out">%1$s no respondió. Puede que FRIDAY Mobile allí sea demasiado antiguo para detener FRIDAY desde el teléfono.</string>
     <string name="channel_ask_friday">Preguntar a FRIDAY</string>
     <string name="channel_ask_friday_desc">Respuestas de FRIDAY.</string>
     <string name="ask_not_allowed">Este teléfono no puede preguntar a FRIDAY en %1$s. Activa Preguntar a FRIDAY para él en FRIDAY Mobile del equipo (Dispositivos).</string>

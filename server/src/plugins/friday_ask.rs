@@ -7,7 +7,8 @@
 use dashmap::DashSet;
 use friday_mobile_core::error::Result;
 use friday_mobile_core::protocol::friday_ask::{
-    FRIDAY_ANSWER, FRIDAY_ASK, answer_error_body, answer_ok_body, ask_of, request_text,
+    FRIDAY_ANSWER, FRIDAY_ASK, FRIDAY_PANIC, answer_error_body, answer_ok_body, ask_of,
+    request_text,
 };
 use friday_mobile_core::protocol::kdeconnect::{DeviceSender, NetworkPacket, Plugin};
 use std::path::{Path, PathBuf};
@@ -31,11 +32,24 @@ impl Drop for AskGuard {
 
 /// Look for `friday-ctl` (or `friday-ctl.exe` on Windows) on `PATH`.
 pub fn find_friday_ctl() -> Option<PathBuf> {
-    let binary = if cfg!(windows) {
+    find_on_path(if cfg!(windows) {
         "friday-ctl.exe"
     } else {
         "friday-ctl"
-    };
+    })
+}
+
+/// Look for FRIDAY's `friday` command on `PATH` (Linux; it carries the panic switch).
+pub fn find_friday() -> Option<PathBuf> {
+    if cfg!(windows) {
+        None
+    } else {
+        find_on_path("friday")
+    }
+}
+
+/// An executable file called `binary` in one of `PATH`'s folders.
+fn find_on_path(binary: &str) -> Option<PathBuf> {
     let path = std::env::var_os("PATH")?;
     for dir in std::env::split_paths(&path) {
         let candidate = dir.join(binary);
@@ -103,6 +117,38 @@ pub async fn run_goal(
     }
 }
 
+/// Run `friday panic on` (args, never a shell), at most [`PANIC_TIMEOUT`]:
+/// FRIDAY's own line on success, `failed` with its words otherwise.
+pub async fn run_panic(binary: &Path) -> serde_json::Value {
+    let mut cmd = tokio::process::Command::new(binary);
+    cmd.arg("panic")
+        .arg("on")
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .kill_on_drop(true);
+    let Ok(child) = cmd.spawn() else {
+        return answer_error_body("failed", None);
+    };
+    match tokio::time::timeout(PANIC_TIMEOUT, child.wait_with_output()).await {
+        Ok(Ok(out)) if out.status.success() => {
+            let said = String::from_utf8_lossy(&out.stdout).trim().to_string();
+            answer_ok_body(if said.is_empty() {
+                "FRIDAY is stopped."
+            } else {
+                &said
+            })
+        }
+        Ok(Ok(out)) => {
+            answer_error_body("failed", Some(String::from_utf8_lossy(&out.stderr).trim()))
+        }
+        Ok(Err(_)) => answer_error_body("failed", None),
+        Err(_) => answer_error_body("timed_out", None),
+    }
+}
+
+/// How long `friday panic on` may take: it stops a few user services.
+const PANIC_TIMEOUT: Duration = Duration::from_secs(20);
+
 /// Parse the output of `friday-ctl goal --json`:
 /// exit 0 -> {answer: result};
 /// exit 3 -> needs_confirmation;
@@ -140,7 +186,7 @@ pub fn parse_friday_output(
 
 /// A phone without the Ask FRIDAY permission hears `not_allowed` at once.
 pub async fn answer_denied(packet: &NetworkPacket, sender: &dyn DeviceSender) {
-    if packet.packet_type == FRIDAY_ASK {
+    if packet.packet_type == FRIDAY_ASK || packet.packet_type == FRIDAY_PANIC {
         let _ = sender
             .send_packet(
                 &NetworkPacket::new(FRIDAY_ANSWER)
@@ -172,7 +218,7 @@ impl Plugin for FridayAskPlugin {
     }
 
     fn incoming_capabilities(&self) -> &'static [&'static str] {
-        &[FRIDAY_ASK]
+        &[FRIDAY_ASK, FRIDAY_PANIC]
     }
 
     fn outgoing_capabilities(&self) -> &'static [&'static str] {
@@ -180,6 +226,16 @@ impl Plugin for FridayAskPlugin {
     }
 
     async fn handle_packet(&self, packet: &NetworkPacket, sender: &dyn DeviceSender) -> Result<()> {
+        if packet.packet_type == FRIDAY_PANIC {
+            tracing::info!(device = %sender.device_id(), "A phone stopped FRIDAY (panic switch)");
+            let body = match find_friday() {
+                Some(friday) => run_panic(&friday).await,
+                None => answer_error_body("not_installed", None),
+            };
+            return sender
+                .send_packet(&NetworkPacket::new(FRIDAY_ANSWER).with_body(body))
+                .await;
+        }
         if packet.packet_type != FRIDAY_ASK {
             return Ok(());
         }
@@ -446,5 +502,36 @@ fi
             std::env::set_var("PATH", original_path);
         }
         let _ = std::fs::remove_dir_all(&temp_dir);
+    }
+
+    #[cfg(unix)]
+    fn fake_friday(dir: &std::path::Path, script: &str) -> PathBuf {
+        use std::os::unix::fs::PermissionsExt;
+        let path = dir.join("friday");
+        std::fs::write(&path, format!("#!/bin/sh\n{script}\n")).unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+        path
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn the_panic_switch_says_what_friday_said() {
+        let dir = std::env::temp_dir().join(format!("fm-panic-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let ok = fake_friday(
+            &dir,
+            r#"[ "$1 $2" = "panic on" ] && echo "FRIDAY is stopped: agents" || exit 9"#,
+        );
+        assert_eq!(run_panic(&ok).await["answer"], "FRIDAY is stopped: agents");
+        let bad = fake_friday(&dir, "echo nope >&2; exit 1");
+        let body = run_panic(&bad).await;
+        assert_eq!(body["error"], "failed");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_panic_needs_the_ask_friday_permission() {
+        use friday_mobile_core::protocol::permissions::{Capability, capability_for};
+        assert_eq!(capability_for(FRIDAY_PANIC), Some(Capability::FridayAsk));
     }
 }

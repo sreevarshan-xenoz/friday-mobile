@@ -3,7 +3,7 @@
 use std::time::Duration;
 
 use friday_mobile_core::protocol::friday_ask::{
-    FRIDAY_ANSWER, FRIDAY_ASK, answer_of, ask_body, clean_question, clean_text,
+    FRIDAY_ANSWER, FRIDAY_ASK, FRIDAY_PANIC, answer_of, ask_body, clean_question, clean_text,
 };
 use friday_mobile_core::protocol::kdeconnect::NetworkPacket;
 
@@ -26,6 +26,26 @@ pub async fn send_ask(
 ) -> Result<String, String> {
     let packet = ask_packet(&text, question.as_deref())?;
     let answer = crate::api::query_peer(&address, port, &packet, FRIDAY_ANSWER, ANSWER_WITHIN)
+        .await
+        .map_err(|e| {
+            if e.to_lowercase().contains("timeout") || e.to_lowercase().contains("timed out") {
+                "timed_out".to_string()
+            } else {
+                e
+            }
+        })?;
+    answer_of(&answer)
+}
+
+/// How long to wait for the computer to stop FRIDAY: its panic switch stops a
+/// few services, and a computer too old to know the packet never answers.
+const PANIC_WITHIN: Duration = Duration::from_secs(25);
+
+/// Stop FRIDAY on the computer at `address`:`port` (its panic switch).
+/// `Ok(what FRIDAY said)` or `Err(reason)`.
+pub async fn send_panic(address: String, port: u16) -> Result<String, String> {
+    let packet = NetworkPacket::new(FRIDAY_PANIC).with_body(serde_json::json!({}));
+    let answer = crate::api::query_peer(&address, port, &packet, FRIDAY_ANSWER, PANIC_WITHIN)
         .await
         .map_err(|e| {
             if e.to_lowercase().contains("timeout") || e.to_lowercase().contains("timed out") {

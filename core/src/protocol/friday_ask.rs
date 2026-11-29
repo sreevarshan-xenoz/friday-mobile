@@ -10,6 +10,13 @@ pub const FRIDAY_ASK: &str = "kdeconnect.pocketdesk.friday_ask";
 /// `needs_confirmation`, `failed`, `timed_out`.
 pub const FRIDAY_ANSWER: &str = "kdeconnect.pocketdesk.friday_answer";
 
+/// Phone → computer: stop FRIDAY on this computer, as its panic switch does
+/// (`friday panic on`: coding agents, standing tasks, voice, screen recall,
+/// clips and captions, until turned back on at the computer). Body `{}`;
+/// answered with [`FRIDAY_ANSWER`] (`{answer}`: what FRIDAY said, or
+/// `{error}`). Under the Ask FRIDAY permission.
+pub const FRIDAY_PANIC: &str = "kdeconnect.pocketdesk.friday_panic";
+
 /// The most characters the shared text keeps.
 pub const MAX_TEXT: usize = crate::protocol::note::MAX_NOTE;
 

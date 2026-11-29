@@ -1053,6 +1053,12 @@
     <string name="ask_log_keep">இந்தப் பட்டியலை வைத்திரு</string>
     <string name="ask_log_empty">இன்னும் எதற்கும் பதிலளிக்கவில்லை.</string>
     <string name="ask_log_clear">அழி</string>
+    <string name="card_stop_friday">FRIDAY ஐ நிறுத்து</string>
+    <string name="stop_friday_title">%1$s இல் FRIDAY ஐ நிறுத்தவா?</string>
+    <string name="stop_friday_body">அதன் அவசர நிறுத்தம்: குறியீட்டு முகவர்கள், திட்டமிட்ட பணிகள், குரல், திரைப் பதிவு, கிளிப்புகள், தலைப்புகள் உடனே நிற்கும்; கணினியில் FRIDAY ஐ மீண்டும் இயக்கும் வரை (Super+Ctrl+Shift+Escape அல்லது friday panic off) அணைந்தே இருக்கும்.</string>
+    <string name="stop_friday_confirm">FRIDAY ஐ நிறுத்து</string>
+    <string name="stop_friday_not_installed">%1$s இல் FRIDAY நிறுவப்படவில்லை, நிறுத்த எதுவும் இல்லை.</string>
+    <string name="stop_friday_timed_out">%1$s பதிலளிக்கவில்லை. அங்குள்ள FRIDAY Mobile, ஃபோனிலிருந்து FRIDAY ஐ நிறுத்த மிகவும் பழையதாக இருக்கலாம்.</string>
     <string name="channel_ask_friday">FRIDAY இடம் கேட்கவும்</string>
     <string name="channel_ask_friday_desc">FRIDAY இன் பதில்கள்.</string>
     <string name="ask_not_allowed">இந்த ஃபோன் %1$s இல் FRIDAY இடம் கேட்க அனுமதி இல்லை. கணினியில் உள்ள FRIDAY Mobile இல் (சாதனங்கள்) இதற்கு FRIDAY இடம் கேட்கவும் என்பதை இயக்கவும்.</string>

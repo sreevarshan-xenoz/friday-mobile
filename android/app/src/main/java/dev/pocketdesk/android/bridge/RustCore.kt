@@ -220,6 +220,7 @@ object RustCore {
     private external fun nativeSendLink(address: String, port: Int, url: String): String
     private external fun nativeSendNote(address: String, port: Int, text: String): String
     private external fun nativeSendAsk(address: String, port: Int, text: String, question: String): String
+    private external fun nativeSendPanic(address: String, port: Int): String
     private external fun nativeTakeLinks(): String
     private external fun nativeTakeCommands(): String
     private external fun nativeTakeDials(): String
@@ -1235,6 +1236,9 @@ object RustCore {
     /** Ask FRIDAY on the computer (Ask FRIDAY); a refusal or error fails with its reason. */
     fun sendAsk(address: String, port: Int, text: String, question: String? = null): Result<String> =
         envelope(nativeSendAsk(address, port, text, question.orEmpty()))
+
+    /** Stop FRIDAY on the computer (its panic switch): what FRIDAY said, or the reason it could not. */
+    fun sendPanic(address: String, port: Int): Result<String> = envelope(nativeSendPanic(address, port))
 
     /** Each computer's last word on whether it is in use (N7), by "address:port". */
     fun inUseAnswers(): Map<String, dev.pocketdesk.android.notify.ToastWhere.Answer> =

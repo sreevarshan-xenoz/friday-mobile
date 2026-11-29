@@ -236,6 +236,8 @@ pub fn capability_for(packet_type: &str) -> Option<Capability> {
         crate::protocol::phone_camera::START => Capability::Webcam,
         // Ask FRIDAY on this computer.
         crate::protocol::friday_ask::FRIDAY_ASK => Capability::FridayAsk,
+        // Stop FRIDAY on this computer (its panic switch), from the phone.
+        crate::protocol::friday_ask::FRIDAY_PANIC => Capability::FridayAsk,
         _ => return None,
     })
 }
