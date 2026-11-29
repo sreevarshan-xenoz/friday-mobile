@@ -4,7 +4,7 @@ Ready-made entries for the places people install FRIDAY Mobile from. Each one is
 
 ## Obtainium (the APK from the releases)
 
-Nothing to submit. Obtainium follows the GitHub releases: each since 0.4.0 has exactly one APK, `pocketdesk-vX.Y.Z-android-arm64.apk`, which Obtainium picks without a filter. Add the app with `https://github.com/sreevarshan-xenoz/Pocketdesk`.
+Nothing to submit. Obtainium follows the GitHub releases: each since 0.4.0 has exactly one APK, `friday-mobile-vX.Y.Z-android-arm64.apk`, which Obtainium picks without a filter. Add the app with `https://github.com/sreevarshan-xenoz/friday-mobile`.
 
 The APK is signed with the release key. Its certificate's SHA-256, for AppVerifier or `apksigner verify --print-certs`:
 
@@ -91,11 +91,11 @@ For each release:
 
 ## F-Droid
 
-`packaging/fdroid/dev.pocketdesk.android.yml` is the draft of fdroiddata's metadata file: the bridge built as CI builds it (the pinned Rust through Debian's `rustup`, cargo-ndk, `android/bridge/build-android.sh`, the build server's own JDK) and the release key's certificate, so F-Droid would ship the developer's signature on bytes it built itself. The Reproducible APK workflow shows two of CI's machines agree; F-Droid's build server (another JDK distribution, its own SDK) is not tried yet, and any difference fails its comparison. The store listing and screenshots are in `fastlane/metadata/android/en-US/`.
+`packaging/fdroid/dev.friday.mobile.yml` is the draft of fdroiddata's metadata file: the bridge built as CI builds it (the pinned Rust through Debian's `rustup`, cargo-ndk, `android/bridge/build-android.sh`, the build server's own JDK) and the release key's certificate, so F-Droid would ship the developer's signature on bytes it built itself. The Reproducible APK workflow shows two of CI's machines agree; F-Droid's build server (another JDK distribution, its own SDK) is not tried yet, and any difference fails its comparison. The store listing and screenshots are in `fastlane/metadata/android/en-US/`.
 
 Submitted on 2026-10-28 as [fdroid/fdroiddata!54623](https://gitlab.com/fdroid/fdroiddata/-/merge_requests/54623); its review asked for rustup from Debian and no JDK install, as this file now has, and its first CI run moved the Rust build from `prebuild` to `build` (the scan runs between them and refused the fresh `target/`) and wanted fdroidserver master's formatting (`fdroid rewritemeta` wraps `Binaries` and `AllowedAPKSigningKeys`; the comments here are dropped there). To publish another way or again (the owner's call, from a GitLab account):
-1. Fork [fdroiddata](https://gitlab.com/fdroid/fdroiddata) and add the file as `metadata/dev.pocketdesk.android.yml`. It carries one `Builds` entry, the latest release (0.8.3): fdroiddata keeps only the newest build of a new app, so each release replaces the entry rather than adding one (0.7.0 was the first whose tag holds the screenshots F-Droid reads from `fastlane/`).
-2. In the fork, `fdroid lint dev.pocketdesk.android` and `fdroid rewritemeta dev.pocketdesk.android`. Run against this file outside fdroiddata (fdroidserver from pip, 2026-10-28), lint flagged only the categories, which a checkout without fdroiddata's `config/categories.yml` cannot know (all three are in it), and rewritemeta changed nothing but dropping the comments, which fdroiddata's copy goes without. fdroiddata's CI runs `fdroid build` on the merge request.
+1. Fork [fdroiddata](https://gitlab.com/fdroid/fdroiddata) and add the file as `metadata/dev.friday.mobile.yml`. Add one `Builds` entry from the first FRIDAY Mobile release (the draft has none yet): fdroiddata keeps only the newest build of a new app, so each release replaces the entry rather than adding one (0.7.0 was the first whose tag holds the screenshots F-Droid reads from `fastlane/`).
+2. In the fork, `fdroid lint dev.friday.mobile` and `fdroid rewritemeta dev.friday.mobile`. Run against this file outside fdroiddata (fdroidserver from pip, 2026-10-28), lint flagged only the categories, which a checkout without fdroiddata's `config/categories.yml` cannot know (all three are in it), and rewritemeta changed nothing but dropping the comments, which fdroiddata's copy goes without. fdroiddata's CI runs `fdroid build` on the merge request.
 3. Open the merge request with fdroiddata's *App inclusion* template.
 
 After that, F-Droid's update check (`UpdateCheckMode: Tags`) picks up each new `vX.Y.Z` tag by itself.
