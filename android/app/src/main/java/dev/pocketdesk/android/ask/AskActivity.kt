@@ -97,8 +97,9 @@ class AskActivity : ComponentActivity() {
         id = intent.getStringExtra(Asks.EXTRA_ID) ?: return finish()
         question = intent.getStringExtra(Asks.EXTRA_QUESTION) ?: return finish()
         expiresUnix = intent.getLongExtra(Asks.EXTRA_EXPIRES, 0L)
-        approval = ApproveRule.parse(intent.getStringExtra(Asks.EXTRA_APPROVE))
-        if (intent.hasExtra(Asks.EXTRA_APPROVE) && approval == null) return finish()
+        val approveJson = intent.getStringExtra(Asks.EXTRA_APPROVE)
+        approval = ApproveRule.parse(approveJson)
+        if (ApproveRule.malformed(approveJson)) return finish()
         val asked = approval
         val computer = HostStore.shownName(this, host)
         logComputer = computer

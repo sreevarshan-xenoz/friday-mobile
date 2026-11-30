@@ -1,0 +1,1 @@
+* Fixed: tapping a question from your computer (including an agent waiting for your OK) now opens its Yes or No screen. It used to close at once.
