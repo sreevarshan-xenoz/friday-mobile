@@ -14,6 +14,9 @@ FRIDAY Mobile is FRIDAY's phone app: your Linux or Windows computer on your Andr
 
 `SHA256SUMS` lists every file's checksum (`sha256sum -c SHA256SUMS`).
 
+## What's new in 0.12.3
+- **Questions from the computer open again:** tapping the notification for a plain Yes or No question (a script's `friday-mobile ask`, or a coding agent waiting for your OK) now opens its answer screen. It closed the moment it opened, so those questions could not be answered from the phone.
+
 ## What's new in 0.12.2
 
 - **Stop FRIDAY from the phone:** a computer card's menu → Stop FRIDAY asks, then runs FRIDAY's panic switch on that computer (coding agents, standing tasks, voice, screen recall, clips and captions stop until turned back on there). Needs the Ask FRIDAY permission and FRIDAY installed on the computer.
