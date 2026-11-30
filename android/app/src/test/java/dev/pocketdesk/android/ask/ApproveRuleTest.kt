@@ -39,6 +39,17 @@ class ApproveRuleTest {
         .toString()
 
     @Test
+    fun aPlainQuestionOpensAndOnlyAnUnreadableApprovalDoesNot() {
+        // A plain question carries no approval at all: its screen must open
+        // (it once closed at once, so a tap on its notification did nothing).
+        assertFalse(ApproveRule.malformed(null))
+        assertFalse(ApproveRule.malformed(json()))
+        assertTrue(ApproveRule.malformed("{}"))
+        assertTrue(ApproveRule.malformed("not json"))
+        assertTrue(ApproveRule.malformed(""))
+    }
+
+    @Test
     fun theSignedMessageIsTheRustSidesByteForByte() {
         // core/src/protocol/approve.rs pins the same text.
         val a = ApproveRule.parse(json())!!

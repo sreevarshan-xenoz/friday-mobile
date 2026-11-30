@@ -135,7 +135,9 @@ object Asks {
             .putExtra(EXTRA_ID, ask.id)
             .putExtra(EXTRA_QUESTION, ask.question)
             .putExtra(EXTRA_EXPIRES, ask.expiresUnix)
-            .putExtra(EXTRA_APPROVE, ask.approve)
+            // A plain question carries no approval: leave the key out, since a
+            // key holding null still counts as present.
+            .apply { ask.approve?.let { putExtra(EXTRA_APPROVE, it) } }
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         val pending = PendingIntent.getActivity(
             context,

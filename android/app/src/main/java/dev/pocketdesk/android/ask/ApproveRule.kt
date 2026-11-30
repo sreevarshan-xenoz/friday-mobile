@@ -79,6 +79,12 @@ object ApproveRule {
     }
 
     /** The approval the bridge kept with a question, or null when none or malformed. */
+    /**
+     * Whether an approval's JSON is present but unreadable, so its screen
+     * must not open. A plain question carries none (null), and opens.
+     */
+    fun malformed(json: String?): Boolean = json != null && parse(json) == null
+
     fun parse(json: String?): Approval? {
         if (json.isNullOrBlank()) return null
         return runCatching {
