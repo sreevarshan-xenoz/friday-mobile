@@ -1856,8 +1856,9 @@ async fn deliver_frames(
     true
 }
 
-/// Best-effort IDR request to the server after a detected video gap.
-async fn send_keyframe_request(connection: &SharedConnection) {
+/// Best-effort IDR request to the server after a detected video gap, decoder
+/// reference loss, or session resume.
+pub async fn send_keyframe_request(connection: &SharedConnection) {
     let data = InputPacket::RequestKeyframe.encode();
     match connection.open_uni().await {
         Ok(mut stream) => {
@@ -2298,5 +2299,26 @@ mod tests {
         assert_eq!(sound.data, b"opus");
         cancel.cancel();
         receiver.await.unwrap().unwrap();
+    }
+
+    #[tokio::test]
+    async fn keyframe_request_sends_request_packet_over_connection() {
+        use crate::streaming::byte_stream::{ByteStreamConnection, Role};
+        let (a, b) = tokio::io::duplex(4096);
+        let nowhere = std::net::SocketAddr::from(([0, 0, 0, 0], 0));
+        let client: SharedConnection = ByteStreamConnection::new(a, Role::Dialer, nowhere, None);
+        let server: SharedConnection = ByteStreamConnection::new(b, Role::Listener, nowhere, None);
+
+        send_keyframe_request(&client).await;
+
+        let mut stream = tokio::time::timeout(Duration::from_secs(2), server.accept_uni())
+            .await
+            .expect("accept in time")
+            .expect("stream");
+        let bytes = stream.read_to_end(64).await.expect("read");
+        assert!(matches!(
+            InputPacket::decode(&bytes).expect("valid packet"),
+            InputPacket::RequestKeyframe
+        ));
     }
 }

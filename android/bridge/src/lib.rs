@@ -1448,6 +1448,21 @@ pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeSendQua
     to_jstring(&mut env, json)
 }
 
+/// Ask the desktop for an immediate IDR keyframe over the active streaming
+/// control channel (decoder lost reference or session resumed). Fire-and-forget
+/// so the decode/UI thread never blocks on QUIC stream opening.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeRequestKeyframe(
+    _env: JNIEnv<'_>,
+    _class: JClass<'_>,
+) {
+    RUNTIME.spawn(async {
+        if let Err(e) = api::request_keyframe().await {
+            tracing::debug!("Keyframe request skipped: {e}");
+        }
+    });
+}
+
 /// Hand the bridge one duration the app measured, in microseconds: kind 0 is
 /// decode (buffer fed → frame drained), kind 1 is render (gap between frames
 /// reaching the panel). The streaming poller reports what has accumulated to the
