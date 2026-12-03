@@ -38,7 +38,11 @@ pub(crate) struct LastGoodPaths(Mutex<HashMap<String, Road>>);
 
 impl LastGoodPaths {
     pub(crate) fn get(&self, peer: &str) -> Option<Road> {
-        self.0.lock().unwrap_or_else(|e| e.into_inner()).get(peer).copied()
+        self.0
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(peer)
+            .copied()
     }
 
     pub(crate) fn record(&self, peer: &str, road: Road) {
@@ -223,11 +227,21 @@ mod tests {
 
     #[test]
     fn order_candidates_puts_last_good_first_and_keeps_relative_order() {
-        let candidates = vec![("lan", 1), ("wifi_direct", 2), ("tailscale", 3), ("iroh", 4)];
+        let candidates = vec![
+            ("lan", 1),
+            ("wifi_direct", 2),
+            ("tailscale", 3),
+            ("iroh", 4),
+        ];
         let ordered = order_candidates(candidates, Some(&"tailscale"));
         assert_eq!(
             ordered,
-            vec![("tailscale", 3), ("lan", 1), ("wifi_direct", 2), ("iroh", 4)]
+            vec![
+                ("tailscale", 3),
+                ("lan", 1),
+                ("wifi_direct", 2),
+                ("iroh", 4)
+            ]
         );
     }
 
@@ -305,7 +319,12 @@ mod tests {
             vec![
                 (
                     Road::Home,
-                    dial(SECS(10), Ok("home"), home_dropped.clone(), home_started.clone()),
+                    dial(
+                        SECS(10),
+                        Ok("home"),
+                        home_dropped.clone(),
+                        home_started.clone(),
+                    ),
                 ),
                 (
                     Road::Internet,
@@ -391,10 +410,7 @@ mod tests {
         let lost = race_staggered(
             vec![
                 (Road::Home, dial(SECS(10), Err("home timed out"), d1, s1)),
-                (
-                    Road::Internet,
-                    dial(SECS(3), Err("relay refused"), d2, s2),
-                ),
+                (Road::Internet, dial(SECS(3), Err("relay refused"), d2, s2)),
             ],
             STAGGER,
         )
