@@ -1337,6 +1337,7 @@ fun RemoteScreen(
                                 controlPort = controlPort,
                                 details = dev.pocketdesk.android.Prefs.connectionDetails(context),
                                 live = status is StreamStatus.Up,
+                                transport = (status as? StreamStatus.Up)?.kind,
                             )
                             // A live WAN link keeps a small badge reporting *how* it
                             // is connected (R4 A1) — punched-direct vs relayed, since

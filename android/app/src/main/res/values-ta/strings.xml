@@ -73,6 +73,21 @@
     <string name="link_good">நல்ல இணைப்பு</string>
     <string name="link_fair">சுமாரான இணைப்பு</string>
     <string name="link_poor">மோசமான இணைப்பு</string>
+    <string name="link_path_home">வீட்டு நெட்வொர்க்</string>
+    <string name="link_path_internet">இணையம் வழியே</string>
+    <string name="link_path_relay">ரிலே வழியே இணையம்</string>
+    <string name="link_path_bluetooth">புளூடூத் வழியாக</string>
+    <string name="link_reason_measuring">அளவிடுகிறது…</string>
+    <string name="link_reason_ms">%1$d ms</string>
+    <string name="link_reason_weak_signal">பலவீனமான சிக்னல்</string>
+    <string name="link_reason_high_delay">அதிக தாமதம்</string>
+    <plurals name="link_frames_lost">
+        <item quantity="one">%1$d பிரேம் இழந்தது</item>
+        <item quantity="other">%1$d பிரேம்கள் இழந்தன</item>
+    </plurals>
+    <string name="link_line_with_reason">%1$s, %2$s</string>
+    <string name="link_line_slow">மெதுவானது: %1$s</string>
+    <string name="link_measuring_line">அளவிடுகிறது…</string>
     <string name="settings_trackpad_speed">டிராக்பேட் வேகம்</string>
     <string name="settings_trackpad_speed_summary">டிராக்பேட் முறையில் விரல் நகர்வுக்கு சுட்டி எவ்வளவு நகரும்</string>
     <string name="settings_pen_pressure">பேனா அழுத்தம்</string>

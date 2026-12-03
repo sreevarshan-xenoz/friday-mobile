@@ -1,5 +1,8 @@
 package dev.pocketdesk.android.stream
 
+import android.content.res.Resources
+import dev.pocketdesk.android.R
+
 /**
  * The session's connection in one word (U4), shown as a coloured dot when
  * "Show connection details" is off: from the round trip, the end-to-end delay
@@ -8,6 +11,15 @@ package dev.pocketdesk.android.stream
  */
 object LinkQuality {
     enum class Level { MEASURING, GOOD, FAIR, POOR }
+
+    enum class PathKind {
+        HOME,
+        INTERNET_DIRECT,
+        INTERNET_RELAYED,
+        INTERNET,
+        BLUETOOTH,
+        UNKNOWN,
+    }
 
     private const val GOOD_RTT_MS = 80
     private const val FAIR_RTT_MS = 200
@@ -36,6 +48,107 @@ object LinkQuality {
             else -> Level.GOOD
         }
         return maxOf(byRtt, byDelay, byDrops)
+    }
+
+    /** Maps the active stream's transport family and bridge telemetry (`link_state`) to a [PathKind]. */
+    fun pathOf(transport: StreamTransportKind?, linkState: String): PathKind = when (transport) {
+        StreamTransportKind.Bluetooth -> PathKind.BLUETOOTH
+        StreamTransportKind.Lan -> PathKind.HOME
+        StreamTransportKind.Wan -> wanPath(linkState)
+        null -> when (linkState) {
+            "lan" -> PathKind.HOME
+            "wan_direct" -> PathKind.INTERNET_DIRECT
+            "wan_relayed" -> PathKind.INTERNET_RELAYED
+            "wan" -> PathKind.INTERNET
+            else -> PathKind.UNKNOWN
+        }
+    }
+
+    private fun wanPath(linkState: String): PathKind = when (linkState) {
+        "wan_direct" -> PathKind.INTERNET_DIRECT
+        "wan_relayed" -> PathKind.INTERNET_RELAYED
+        else -> PathKind.INTERNET
+    }
+
+    /**
+     * Plain one-line explanation of the session link: its path and why it is
+     * rated [level] (e.g. "Home network, 4 ms", "Over the internet via relay,
+     * 180 ms", "Slow: weak signal, 6 frames lost").
+     */
+    fun describe(
+        level: Level,
+        path: PathKind,
+        rttMs: Long,
+        recentDrops: Long,
+        res: Resources,
+    ): String {
+        val pathLabel = pathLabel(path, res)
+        return when (level) {
+            Level.MEASURING -> if (pathLabel != null) {
+                res.getString(R.string.link_line_with_reason, pathLabel, res.getString(R.string.link_reason_measuring))
+            } else {
+                res.getString(R.string.link_measuring_line)
+            }
+            Level.GOOD -> {
+                val rttText = if (rttMs > 0) res.getString(R.string.link_reason_ms, rttMs) else null
+                when {
+                    pathLabel != null && rttText != null ->
+                        res.getString(R.string.link_line_with_reason, pathLabel, rttText)
+                    pathLabel != null -> pathLabel
+                    rttText != null -> rttText
+                    else -> res.getString(R.string.link_good)
+                }
+            }
+            Level.FAIR -> problemBody(pathLabel, rttMs, recentDrops, capitalizeWeakSignal = true, res)
+            Level.POOR -> res.getString(
+                R.string.link_line_slow,
+                problemBody(pathLabel, rttMs, recentDrops, capitalizeWeakSignal = false, res),
+            )
+        }
+    }
+
+    private fun problemBody(
+        pathLabel: String?,
+        rttMs: Long,
+        recentDrops: Long,
+        capitalizeWeakSignal: Boolean,
+        res: Resources,
+    ): String {
+        val reason = problemReason(rttMs, recentDrops, res)
+        return when {
+            pathLabel != null -> res.getString(R.string.link_line_with_reason, pathLabel, reason)
+            recentDrops > 0 -> {
+                val weak = res.getString(R.string.link_reason_weak_signal)
+                    .let { if (capitalizeWeakSignal) it.replaceFirstChar { ch -> ch.uppercase() } else it }
+                res.getString(R.string.link_line_with_reason, weak, reason)
+            }
+            else -> reason
+        }
+    }
+
+    private fun pathLabel(path: PathKind, res: Resources): String? = when (path) {
+        PathKind.HOME -> res.getString(R.string.link_path_home)
+        PathKind.INTERNET_DIRECT, PathKind.INTERNET -> res.getString(R.string.link_path_internet)
+        PathKind.INTERNET_RELAYED -> res.getString(R.string.link_path_relay)
+        PathKind.BLUETOOTH -> res.getString(R.string.link_path_bluetooth)
+        PathKind.UNKNOWN -> null
+    }
+
+    private fun problemReason(rttMs: Long, recentDrops: Long, res: Resources): String {
+        val dropsText = if (recentDrops > 0) {
+            val qty = recentDrops.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+            res.getQuantityString(R.plurals.link_frames_lost, qty, recentDrops)
+        } else {
+            null
+        }
+        val rttText = if (rttMs > 0) res.getString(R.string.link_reason_ms, rttMs) else null
+        return when {
+            dropsText != null && rttMs > GOOD_RTT_MS ->
+                res.getString(R.string.link_line_with_reason, rttText!!, dropsText)
+            dropsText != null -> dropsText
+            rttText != null -> rttText
+            else -> res.getString(R.string.link_reason_high_delay)
+        }
     }
 
     /**
