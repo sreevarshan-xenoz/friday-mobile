@@ -862,6 +862,90 @@ pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeConnect
     to_jstring(&mut env, json)
 }
 
+/// [`Java_dev_pocketdesk_android_bridge_RustCore_nativeConnectRemote`] racing
+/// home and internet candidate paths concurrently with a short stagger.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeConnectRemoteRace(
+    mut env: JNIEnv<'_>,
+    _class: JClass<'_>,
+    address: JString<'_>,
+    port: jint,
+    identity_json: JString<'_>,
+) -> jstring {
+    let address = jstring_to_string(&mut env, &address);
+    let identity = jstring_to_string(&mut env, &identity_json);
+    let json = envelope_unit(
+        RUNTIME
+            .block_on(api::connect_streaming_race(
+                address,
+                port as u16,
+                identity,
+                None,
+                0,
+                friday_mobile_core::streaming::SessionMode::InputOnly,
+            ))
+            .map(|_| ()),
+    );
+    to_jstring(&mut env, json)
+}
+
+/// [`Java_dev_pocketdesk_android_bridge_RustCore_nativeConnectSound`] racing
+/// home and internet candidate paths concurrently with a short stagger.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeConnectSoundRace(
+    mut env: JNIEnv<'_>,
+    _class: JClass<'_>,
+    address: JString<'_>,
+    port: jint,
+    identity_json: JString<'_>,
+) -> jstring {
+    let address = jstring_to_string(&mut env, &address);
+    let identity = jstring_to_string(&mut env, &identity_json);
+    let json = envelope_unit(
+        RUNTIME
+            .block_on(api::connect_streaming_race(
+                address,
+                port as u16,
+                identity,
+                None,
+                0,
+                friday_mobile_core::streaming::SessionMode::Sound,
+            ))
+            .map(|_| ()),
+    );
+    to_jstring(&mut env, json)
+}
+
+/// [`Java_dev_pocketdesk_android_bridge_RustCore_nativeConnectCast`] racing
+/// home and internet candidate paths concurrently with a short stagger.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeConnectCastRace(
+    mut env: JNIEnv<'_>,
+    _class: JClass<'_>,
+    address: JString<'_>,
+    port: jint,
+    identity_json: JString<'_>,
+    sound_alone: jboolean,
+    webcam: jboolean,
+    windows: jboolean,
+) -> jstring {
+    let address = jstring_to_string(&mut env, &address);
+    let identity = jstring_to_string(&mut env, &identity_json);
+    let json = envelope_unit(
+        RUNTIME
+            .block_on(api::connect_streaming_race(
+                address,
+                port as u16,
+                identity,
+                None,
+                0,
+                cast_mode(sound_alone, webcam, windows),
+            ))
+            .map(|_| ()),
+    );
+    to_jstring(&mut env, json)
+}
+
 /// A cast's mode: its screen, its sound alone (M7), its camera as the
 /// computer's camera (F6 part 2), or app windows with no screen of the
 /// phone's (Phone apps tier 2).

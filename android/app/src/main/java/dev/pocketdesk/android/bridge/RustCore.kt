@@ -1,6 +1,9 @@
 package dev.pocketdesk.android.bridge
 
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.net.ConnectivityManager
 import android.net.Network
 import android.media.MediaCodec
@@ -102,11 +105,14 @@ object RustCore {
     private external fun nativeGetWanIdentity(address: String, port: Int): String
     private external fun nativeConnectRemote(address: String, port: Int): String
     private external fun nativeConnectRemoteWan(address: String, identityJson: String): String
+    private external fun nativeConnectRemoteRace(address: String, port: Int, identityJson: String): String
     private external fun nativeConnectSound(address: String, port: Int): String
     private external fun nativeConnectSoundWan(address: String, identityJson: String): String
+    private external fun nativeConnectSoundRace(address: String, port: Int, identityJson: String): String
     private external fun nativeRemoteState(): String
     private external fun nativeConnectCast(address: String, port: Int, soundAlone: Boolean, webcam: Boolean, windows: Boolean): String
     private external fun nativeConnectCastWan(address: String, identityJson: String, soundAlone: Boolean, webcam: Boolean, windows: Boolean): String
+    private external fun nativeConnectCastRace(address: String, port: Int, identityJson: String, soundAlone: Boolean, webcam: Boolean, windows: Boolean): String
     private external fun nativeCastWindowConfig(window: Int, width: Int, height: Int, input: Boolean): Int
     private external fun nativeCastWindowFrame(
         window: Int,
@@ -366,35 +372,47 @@ object RustCore {
     private var appContext: Context? = null
 
     /**
-     * Tell the bridge when the phone's default network changes (2b): its
-     * iroh endpoints outlive one network now, and Android gives iroh no
-     * such event. Once per process; the first report is the current network.
+     * Tell the bridge and live sessions when the phone's default network
+     * changes or returns after a loss, and when the screen unlocks. Once per
+     * process; an already-active initial network report is swallowed.
      */
     private fun watchNetwork(context: Context) {
         synchronized(this) {
             if (watchingNetwork) return
             watchingNetwork = true
         }
+        runCatching {
+            androidx.core.content.ContextCompat.registerReceiver(
+                context,
+                object : android.content.BroadcastReceiver() {
+                    override fun onReceive(ctx: Context, intent: Intent) {
+                        if (intent.action == android.content.Intent.ACTION_USER_PRESENT) {
+                            dev.pocketdesk.android.notify.PhoneLink.clearPause()
+                            dev.pocketdesk.android.ui.RedialSignals.notifyScreenUnlocked()
+                        }
+                    }
+                },
+                android.content.IntentFilter(android.content.Intent.ACTION_USER_PRESENT),
+                androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
+            )
+        }.onFailure { android.util.Log.w("RustCore", "No unlock receiver: ${it.message}") }
         val cm = context.getSystemService(ConnectivityManager::class.java) ?: return
         runCatching {
             cm.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
-                private var current: Network? = null
-
-                /** The first report is where the phone already is. */
-                private var seen = false
+                private var current: Network? = runCatching { cm.activeNetwork }.getOrNull()
 
                 override fun onAvailable(network: Network) {
                     val was = current
                     current = network
-                    // Any later new network is a change, one back after a
-                    // loss included (BB5 review: the loss alone cleared the
-                    // internet road's rest while nothing could be reached).
-                    if (seen && was != network) nativeNetworkChanged()
-                    // A network back, or the first one after a start with
-                    // none: Bluetooth may be dialed again at once, and a live
-                    // Bluetooth road checks once whether to move off it.
-                    if (was != network) dev.pocketdesk.android.bluetooth.BluetoothRoad.networkBack(context)
-                    seen = true
+                    // Swallow only the registration-time callback for the already
+                    // active network; any switch, or coming online from none,
+                    // resets rests and triggers an immediate redial.
+                    if (was != network) {
+                        nativeNetworkChanged()
+                        dev.pocketdesk.android.notify.PhoneLink.clearPause()
+                        dev.pocketdesk.android.ui.RedialSignals.notifyNetworkChanged()
+                        dev.pocketdesk.android.bluetooth.BluetoothRoad.networkBack(context)
+                    }
                 }
 
                 override fun onLost(network: Network) {
@@ -774,12 +792,20 @@ object RustCore {
     fun connectRemoteWan(address: String, identityJson: String): Result<Unit> =
         envelope(nativeConnectRemoteWan(address, identityJson)).map { }
 
+    /** [connectRemote] racing LAN and iroh WAN paths concurrently with a short stagger. */
+    fun connectRemoteRace(address: String, port: Int, identityJson: String): Result<Unit> =
+        envelope(nativeConnectRemoteRace(address, port, identityJson)).map { }
+
     /** Connect the phone as the computer's speaker and mic (N5): sound both ways, no picture or input. */
     fun connectSound(address: String, port: Int): Result<Unit> = envelope(nativeConnectSound(address, port)).map { }
 
     /** [connectSound] over the iroh WAN path, with the desktop's cached endpoint identity. */
     fun connectSoundWan(address: String, identityJson: String): Result<Unit> =
         envelope(nativeConnectSoundWan(address, identityJson)).map { }
+
+    /** [connectSound] racing LAN and iroh WAN paths concurrently with a short stagger. */
+    fun connectSoundRace(address: String, port: Int, identityJson: String): Result<Unit> =
+        envelope(nativeConnectSoundRace(address, port, identityJson)).map { }
 
     /** The remote (or sound) session's state as the bridge reports it: `{"state": none | waiting | ready | tooOld}`. */
     fun remoteState(): String = nativeRemoteState()
@@ -807,6 +833,16 @@ object RustCore {
         webcam: Boolean = false,
         windows: Boolean = false,
     ): Result<Unit> = envelope(nativeConnectCastWan(address, identityJson, soundAlone, webcam, windows)).map { }
+
+    /** [connectCast] racing LAN and iroh WAN paths concurrently with a short stagger. */
+    fun connectCastRace(
+        address: String,
+        port: Int,
+        identityJson: String,
+        soundAlone: Boolean = false,
+        webcam: Boolean = false,
+        windows: Boolean = false,
+    ): Result<Unit> = envelope(nativeConnectCastRace(address, port, identityJson, soundAlone, webcam, windows)).map { }
 
     /**
      * App window [window]'s encoder (re)started at [width]×[height] (Phone

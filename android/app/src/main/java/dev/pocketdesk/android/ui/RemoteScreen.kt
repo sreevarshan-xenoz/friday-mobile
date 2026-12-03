@@ -6,10 +6,6 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.ConnectivityManager
-import android.net.Network
-import android.os.Handler
-import android.os.Looper
 import android.os.SystemClock
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -747,60 +743,45 @@ fun RemoteScreen(
         retryStream()
     }
 
-    // Tier-3 #13 remainder: Wi-Fi↔LTE roaming. quinn's QUIC migration is
-    // ready (server accepts a changing source address), but Android pins
-    // the endpoint's UDP socket to the network that was default when it
-    // was created, so a migrated path can't actually leave the old radio.
-    // The reachable fix is a reconnect on the new default network — cheap
-    // for us: fresh QUIC handshake + gap-driven keyframe request. Baseline
-    // semantics: registerDefaultNetworkCallback fires onAvailable for the
-    // *current* network immediately — that one is swallowed; only a
-    // *different* later network triggers a rebind. The cooldown keeps a
-    // flapping radio from tearing down a healthy stream.
-    var lastNetwork by remember { mutableStateOf<Network?>(null) }
-    var lastRebindMs by remember { mutableLongStateOf(0L) }
-    // The callback lives across recompositions (keyed on address only), so
-    // everything it reads must be a live reference, not the value captured
-    // at registration.
-    val pipNow = rememberUpdatedState(inPictureInPicture)
+    // Network changes (Wi-Fi↔LTE, VPN, return from offline — PiP included),
+    // screen unlock, and computer resume each trigger an immediate redial
+    // instead of waiting out the reconnect backoff timer.
+    var lastRedialMs by remember { mutableLongStateOf(0L) }
     val statusNow = rememberUpdatedState(streamStatus)
-    DisposableEffect(address) {
-        val handler = Handler(Looper.getMainLooper())
-        val callback = object : ConnectivityManager.NetworkCallback() {
-            override fun onAvailable(network: Network) {
-                handler.post {
-                    val previous = lastNetwork
-                    lastNetwork = network
-                    if (previous != null && previous != network &&
-                        !pipNow.value &&
-                        SystemClock.elapsedRealtime() - lastRebindMs > 3_000
-                    ) {
-                        lastRebindMs = SystemClock.elapsedRealtime()
-                        restartReconnectWindow()
-                        // A connect already under way (the reconnect the
-                        // network's return set off) is left to finish:
-                        // another would reach the computer as a second
-                        // session, captured and encoded until it closed.
-                        if (statusNow.value is StreamStatus.Connecting) {
-                            android.util.Log.i("RemoteScreen", "default network changed while connecting")
-                        } else {
-                            android.util.Log.i(
-                                "RemoteScreen",
-                                "default network changed — rebinding stream",
-                            )
-                            retryStream()
-                        }
-                    }
-                }
+    val quietNow = rememberUpdatedState(linkQuiet)
+    LaunchedEffect(address) {
+        var seenSeq = RedialSignals.currentSeq()
+        RedialSignals.events.collect { event ->
+            if (event.seq <= seenSeq) return@collect
+            seenSeq = event.seq
+            val s = statusNow.value
+            val retryable = s is StreamStatus.Down &&
+                Prefs.autoReconnect(context) &&
+                AutoReconnect.retryable(s.reason)
+            val now = SystemClock.elapsedRealtime()
+            if (RedialPolicy.shouldRedialStream(
+                    reason = event.reason,
+                    targetAddress = address,
+                    eventAddress = event.address,
+                    isUp = s is StreamStatus.Up,
+                    isConnecting = s is StreamStatus.Connecting,
+                    isQuiet = quietNow.value,
+                    retryable = retryable,
+                    nowMs = now,
+                    lastRedialMs = lastRedialMs,
+                )
+            ) {
+                lastRedialMs = now
+                restartReconnectWindow()
+                android.util.Log.i("RemoteScreen", "redialing stream immediately (${event.reason})")
+                retryStream()
             }
         }
-        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-        runCatching { cm.registerDefaultNetworkCallback(callback) }
-        onDispose {
-            handler.removeCallbacksAndMessages(null)
-            runCatching { cm.unregisterNetworkCallback(callback) }
-        }
     }
+    val downRetryable = (streamStatus as? StreamStatus.Down)?.let {
+        Prefs.autoReconnect(context) && AutoReconnect.retryable(it.reason)
+    } == true
+    ResumeWatchEffect(address, active = downRetryable)
 
     // A second screen at this phone's shape (T10j): asked for from the
     // screen picker, taken away when the session goes.

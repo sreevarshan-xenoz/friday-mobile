@@ -149,12 +149,55 @@ fun SoundScreen(
     var droppedAtMs by remember { mutableLongStateOf(0L) }
     var reconnectInS by remember { mutableStateOf<Int?>(null) }
     var gaveUp by remember { mutableStateOf(false) }
+    var lastEndedReason by remember { mutableStateOf<String?>(null) }
+    val backoffWake = remember(address) { dev.pocketdesk.android.status.TickWake() }
+    val retryActive = state == State.Down && Prefs.autoReconnect(context) &&
+        lastEndedReason?.let { AutoReconnect.retryable(it) } == true
+    ResumeWatchEffect(address, active = retryActive)
+
+    var lastRedialMs by remember { mutableLongStateOf(0L) }
+    val stateNow = androidx.compose.runtime.rememberUpdatedState(state)
+    val gaveUpNow = androidx.compose.runtime.rememberUpdatedState(gaveUp)
+    val retryActiveNow = androidx.compose.runtime.rememberUpdatedState(retryActive)
+    LaunchedEffect(address) {
+        var seenSeq = RedialSignals.currentSeq()
+        RedialSignals.events.collect { event ->
+            if (event.seq <= seenSeq) return@collect
+            seenSeq = event.seq
+            val s = stateNow.value
+            val now = SystemClock.elapsedRealtime()
+            if (RedialPolicy.shouldRedialSession(
+                    reason = event.reason,
+                    targetAddress = address,
+                    eventAddress = event.address,
+                    isReadyOrWaiting = s == State.Ready || s == State.Waiting,
+                    isConnecting = s == State.Connecting,
+                    retryable = retryActiveNow.value,
+                    nowMs = now,
+                    lastRedialMs = lastRedialMs,
+                )
+            ) {
+                lastRedialMs = now
+                reconnects = 0
+                droppedAtMs = 0L
+                if (s == State.Down && !gaveUpNow.value) {
+                    backoffWake.poke()
+                } else {
+                    if (s == State.Ready || s == State.Waiting || s == State.Connecting) {
+                        withContext(Dispatchers.IO) { RustCore.stopStreaming() }
+                    }
+                    attempt++
+                }
+            }
+        }
+    }
 
     LaunchedEffect(attempt) {
         state = State.Connecting
         reason = null
         reconnectInS = null
         gaveUp = false
+        lastEndedReason = null
         if (!serviceOn) startService()
         // Why it ended, in the bridge's words, for AutoReconnect; null when
         // it is not to be retried (the owner never answered).
@@ -169,11 +212,11 @@ fun SoundScreen(
             run attempt@{
                 val connected =
                     withContext(Dispatchers.IO) {
-                        RustCore.connectSound(address, port).recoverCatching { lan ->
-                            // Left while the LAN dial failed: no internet dial after the screen's stop.
-                            coroutineContext.ensureActive()
-                            val identity = HostStore.wanIdentity(context, address) ?: throw lan
-                            RustCore.connectSoundWan(address, identity).getOrThrow()
+                        val identity = HostStore.wanIdentity(context, address)
+                        if (identity != null) {
+                            RustCore.connectSoundRace(address, port, identity)
+                        } else {
+                            RustCore.connectSound(address, port)
                         }
                     }
                 if (!isActive) {
@@ -234,6 +277,7 @@ fun SoundScreen(
             DesktopAudio.streamDown(generation)
         }
         if (state != State.Down && state != State.TooOld) return@LaunchedEffect
+        lastEndedReason = ended
         // A computer too old for a sound session never takes one: nothing to retry.
         val retry = state == State.Down && ended?.let { Prefs.autoReconnect(context) && AutoReconnect.retryable(it) } == true
         val now = SystemClock.elapsedRealtime()
@@ -252,7 +296,7 @@ fun SoundScreen(
             val left = due - SystemClock.elapsedRealtime()
             if (left <= 0) break
             reconnectInS = ((left + 999) / 1000).toInt()
-            delay(minOf(left, 1_000L))
+            if (backoffWake.await(minOf(left, 1_000L))) break
         }
         reconnectInS = null
         reconnects++
