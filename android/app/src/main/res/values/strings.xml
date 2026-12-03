@@ -1058,6 +1058,9 @@
     <string name="ask_friday_copy">Copy</string>
     <string name="ask_friday_copied">Copied to clipboard</string>
     <string name="ask_friday_close">Close</string>
+    <string name="ask_share_confirm_title">Ask FRIDAY about this?</string>
+    <string name="ask_share_confirm_message">On %1$s: %2$s</string>
+    <string name="ask_share_text_only">Ask FRIDAY only takes text or links.</string>
     <string name="ask_chat_close">Close</string>
     <string name="ask_chat_on">on %1$s</string>
     <string name="ask_chat_empty">Ask FRIDAY anything. It answers from %1$s.</string>

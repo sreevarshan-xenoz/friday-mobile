@@ -1041,6 +1041,9 @@
     <string name="ask_friday_copy">நகலெடு</string>
     <string name="ask_friday_copied">கிளிப்போர்டுக்கு நகலெடுக்கப்பட்டது</string>
     <string name="ask_friday_close">மூடு</string>
+    <string name="ask_share_confirm_title">இதைப் பற்றி FRIDAY இடம் கேட்கவா?</string>
+    <string name="ask_share_confirm_message">%1$s இல்: %2$s</string>
+    <string name="ask_share_text_only">FRIDAY இடம் கேட்கவும் உரை அல்லது இணைப்புகளை மட்டுமே ஏற்கும்.</string>
     <string name="ask_chat_close">மூடு</string>
     <string name="ask_chat_on">%1$s இல்</string>
     <string name="ask_chat_empty">FRIDAY இடம் எதையும் கேளுங்கள். அது %1$s இலிருந்து பதிலளிக்கும்.</string>

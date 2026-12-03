@@ -45,7 +45,7 @@ class AskFridayActivity : ComponentActivity() {
         RustCore.start(this)
         address = intent.getStringExtra(EXTRA_ADDRESS).orEmpty()
         port = intent.getIntExtra(EXTRA_PORT, 0)
-        shared = intent.getStringExtra(EXTRA_TEXT)?.takeIf { it.isNotBlank() }
+        shared = AskShareRule.clean(intent.getStringExtra(EXTRA_TEXT))
         if (address.isEmpty() || port == 0) return finish()
         val computer = HostStore.shownName(this, address)
         setContent {
@@ -61,6 +61,9 @@ class AskFridayActivity : ComponentActivity() {
                     onClose = ::finish,
                 )
             }
+        }
+        if (savedInstanceState == null && intent.getBooleanExtra(EXTRA_SEND, false) && shared != null) {
+            send("")
         }
     }
 
@@ -118,5 +121,6 @@ class AskFridayActivity : ComponentActivity() {
         const val EXTRA_ADDRESS = "address"
         const val EXTRA_PORT = "port"
         const val EXTRA_TEXT = "text"
+        const val EXTRA_SEND = "send"
     }
 }
