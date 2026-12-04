@@ -1971,6 +1971,24 @@ pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeSendAsk
     to_jstring(&mut env, json)
 }
 
+/// Ask what waited on the computer since `since_unix` (seconds): `{"ok": "{counts json}"}` or `{"error": reason}`.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeSendAwaySummary(
+    mut env: JNIEnv<'_>,
+    _class: JClass<'_>,
+    address: JString<'_>,
+    port: jint,
+    since_unix: jlong,
+) -> jstring {
+    let address = jstring_to_string(&mut env, &address);
+    let json = envelope(RUNTIME.block_on(friday_ask::send_away_summary(
+        address,
+        port as u16,
+        since_unix.max(0) as u64,
+    )));
+    to_jstring(&mut env, json)
+}
+
 /// Whether this computer has echoed a request id since the app started: `true` or `false`.
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeAskKnowsIds(

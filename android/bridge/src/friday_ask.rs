@@ -5,8 +5,8 @@ use std::sync::{LazyLock, Mutex};
 use std::time::Duration;
 
 use friday_mobile_core::protocol::friday_ask::{
-    FRIDAY_ACK, FRIDAY_ANSWER, FRIDAY_ASK, FRIDAY_PANIC, answer_of, ask_body, clean_question,
-    clean_text, id_of, with_id,
+    AWAY_SUMMARY, AWAY_SUMMARY_REPLY, FRIDAY_ACK, FRIDAY_ANSWER, FRIDAY_ASK, FRIDAY_PANIC,
+    answer_of, ask_body, away_summary_body, clean_question, clean_text, id_of, with_id,
 };
 use friday_mobile_core::protocol::kdeconnect::NetworkPacket;
 
@@ -77,6 +77,22 @@ pub async fn send_ack(address: String, port: u16, id: String) -> Result<(), Stri
     let id = id_of(&serde_json::json!({ "id": id })).ok_or_else(|| "empty".to_string())?;
     let packet = NetworkPacket::new(FRIDAY_ACK).with_body(serde_json::json!({ "id": id }));
     crate::api::push_packet(&address, port, &packet).await
+}
+
+/// How long to wait for what waited on the computer: a short ask, and a
+/// computer too old to know it never answers.
+const AWAY_WITHIN: Duration = Duration::from_secs(8);
+
+/// Ask the computer what waited since `since_unix`: its reply body (counts only).
+pub async fn send_away_summary(
+    address: String,
+    port: u16,
+    since_unix: u64,
+) -> Result<String, String> {
+    let packet = NetworkPacket::new(AWAY_SUMMARY).with_body(away_summary_body(since_unix));
+    crate::api::query_peer(&address, port, &packet, AWAY_SUMMARY_REPLY, AWAY_WITHIN)
+        .await
+        .map(|body| body.to_string())
 }
 
 /// How long to wait for the computer to stop FRIDAY: its panic switch stops a

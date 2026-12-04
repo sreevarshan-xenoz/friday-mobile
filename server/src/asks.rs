@@ -212,6 +212,17 @@ pub async fn run() {
     }
 }
 
+/// How many questions wait for an answer now (not yet answered or expired).
+pub fn waiting_count() -> usize {
+    let now = now_unix();
+    PENDING
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .values()
+        .filter(|p| now < p.request.expires_unix)
+        .count()
+}
+
 /// Keep `device`'s answer to question `id` for `pocketdesk ask` if the
 /// question was put to that phone and still waits; the first answer ends
 /// it. Whether it was kept.

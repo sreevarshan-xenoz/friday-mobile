@@ -370,6 +370,13 @@ fun SettingsScreen(onBack: () -> Unit, initialQuery: String = "") {
                     Prefs.computerAlerts(context),
                     { Prefs.setComputerAlerts(context, it) },
                 )
+                // The summary of what waited while the phone was away.
+                SettingSwitch(
+                    stringResource(R.string.settings_away_summary),
+                    stringResource(R.string.settings_away_summary_summary),
+                    Prefs.awaySummary(context),
+                    { Prefs.setAwaySummary(context, it) },
+                )
                 // Ecosystem phase 4: after pairing, the owner's other computers.
                 SettingSwitch(
                     stringResource(R.string.settings_offer_my_computers),

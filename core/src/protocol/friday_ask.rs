@@ -25,6 +25,35 @@ pub const FRIDAY_PANIC: &str = "kdeconnect.pocketdesk.friday_panic";
 /// so the computer can forget it. No reply. Under the Ask FRIDAY permission.
 pub const FRIDAY_ACK: &str = "kdeconnect.pocketdesk.friday_ack";
 
+/// Phone → computer: `{since_unix?}`, the phone reconnected after 15 minutes
+/// or more apart and asks what waits. Answered with [`AWAY_SUMMARY_REPLY`].
+/// Under the Ask FRIDAY permission.
+pub const AWAY_SUMMARY: &str = "kdeconnect.pocketdesk.away_summary";
+
+/// Computer → phone: `{answers_ready, alerts_missed, asks_waiting,
+/// approvals_missed}`, counts only.
+pub const AWAY_SUMMARY_REPLY: &str = "kdeconnect.pocketdesk.away_summary_reply";
+
+/// The packet body for [`AWAY_SUMMARY`].
+pub fn away_summary_body(since_unix: u64) -> serde_json::Value {
+    serde_json::json!({ "since_unix": since_unix })
+}
+
+/// The packet body for [`AWAY_SUMMARY_REPLY`].
+pub fn away_summary_reply_body(
+    answers_ready: usize,
+    alerts_missed: usize,
+    asks_waiting: usize,
+    approvals_missed: usize,
+) -> serde_json::Value {
+    serde_json::json!({
+        "answers_ready": answers_ready,
+        "alerts_missed": alerts_missed,
+        "asks_waiting": asks_waiting,
+        "approvals_missed": approvals_missed,
+    })
+}
+
 /// The most characters a request id keeps.
 pub const MAX_ID: usize = 64;
 
@@ -353,6 +382,16 @@ mod tests {
         assert_eq!(
             answer_of(&with_id(answer_ok_body("a"), Some("q1"))),
             Ok("a".to_string())
+        );
+    }
+
+    #[test]
+    fn the_away_summary_is_counts_only() {
+        assert_eq!(away_summary_body(7), json!({"since_unix": 7}));
+        let body = away_summary_reply_body(2, 0, 1, 0);
+        assert_eq!(
+            body,
+            json!({"answers_ready": 2, "alerts_missed": 0, "asks_waiting": 1, "approvals_missed": 0})
         );
     }
 }

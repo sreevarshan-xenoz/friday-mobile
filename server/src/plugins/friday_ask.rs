@@ -7,8 +7,9 @@
 use dashmap::DashSet;
 use friday_mobile_core::error::Result;
 use friday_mobile_core::protocol::friday_ask::{
-    FRIDAY_ACK, FRIDAY_ANSWER, FRIDAY_ASK, FRIDAY_PANIC, answer_error_body, answer_ok_body, ask_of,
-    id_of, request_text, with_id,
+    AWAY_SUMMARY, AWAY_SUMMARY_REPLY, FRIDAY_ACK, FRIDAY_ANSWER, FRIDAY_ASK, FRIDAY_PANIC,
+    answer_error_body, answer_ok_body, ask_of, away_summary_reply_body, id_of, request_text,
+    with_id,
 };
 use friday_mobile_core::protocol::kdeconnect::{DeviceSender, NetworkPacket, Plugin};
 use std::collections::HashMap;
@@ -285,11 +286,11 @@ impl Plugin for FridayAskPlugin {
     }
 
     fn incoming_capabilities(&self) -> &'static [&'static str] {
-        &[FRIDAY_ASK, FRIDAY_PANIC, FRIDAY_ACK]
+        &[FRIDAY_ASK, FRIDAY_PANIC, FRIDAY_ACK, AWAY_SUMMARY]
     }
 
     fn outgoing_capabilities(&self) -> &'static [&'static str] {
-        &[FRIDAY_ANSWER]
+        &[FRIDAY_ANSWER, AWAY_SUMMARY_REPLY]
     }
 
     async fn handle_packet(&self, packet: &NetworkPacket, sender: &dyn DeviceSender) -> Result<()> {
@@ -301,6 +302,21 @@ impl Plugin for FridayAskPlugin {
             };
             return sender
                 .send_packet(&NetworkPacket::new(FRIDAY_ANSWER).with_body(body))
+                .await;
+        }
+        if packet.packet_type == AWAY_SUMMARY {
+            // Counts only. Alerts and PAM approval requests are not kept for a
+            // phone that was away (a missed alert is dropped, an approval times
+            // out), so those two are always 0.
+            let now = Instant::now();
+            let body = away_summary_reply_body(
+                UNACKED.count(sender.device_id(), now),
+                0,
+                crate::asks::waiting_count(),
+                0,
+            );
+            return sender
+                .send_packet(&NetworkPacket::new(AWAY_SUMMARY_REPLY).with_body(body))
                 .await;
         }
         if packet.packet_type == FRIDAY_ACK {
@@ -766,5 +782,37 @@ fi
             UNACKED.replay("phone-noreplay", "req-e", Instant::now()),
             None
         );
+    }
+
+    #[tokio::test]
+    async fn the_away_summary_counts_unacked_answers_and_sends_zero_where_nothing_is_kept() {
+        let plugin = FridayAskPlugin::new();
+        let sent = Arc::new(Mutex::new(Vec::new()));
+        let sender = MockSender {
+            device_id: "phone-away-test".to_string(),
+            sent: sent.clone(),
+        };
+        let ask = NetworkPacket::new(AWAY_SUMMARY).with_body(serde_json::json!({"since_unix": 1}));
+        plugin.handle_packet(&ask, &sender).await.unwrap();
+        UNACKED.keep("phone-away-test", "a1", answer_ok_body("x"), Instant::now());
+        UNACKED.keep("phone-away-test", "a2", answer_ok_body("y"), Instant::now());
+        plugin.handle_packet(&ask, &sender).await.unwrap();
+        let got = sent.lock().await;
+        assert_eq!(got[0].packet_type, AWAY_SUMMARY_REPLY);
+        assert_eq!(got[0].body["answers_ready"], 0);
+        assert_eq!(got[1].body["answers_ready"], 2);
+        assert_eq!(got[1].body["alerts_missed"], 0);
+        assert_eq!(got[1].body["approvals_missed"], 0);
+        // Counts only: no text of any answer.
+        assert!(!got[1].body.to_string().contains('x'));
+        drop(got);
+        UNACKED.ack("phone-away-test", "a1");
+        UNACKED.ack("phone-away-test", "a2");
+    }
+
+    #[test]
+    fn the_away_summary_needs_the_ask_friday_permission() {
+        use friday_mobile_core::protocol::permissions::{Capability, capability_for};
+        assert_eq!(capability_for(AWAY_SUMMARY), Some(Capability::FridayAsk));
     }
 }

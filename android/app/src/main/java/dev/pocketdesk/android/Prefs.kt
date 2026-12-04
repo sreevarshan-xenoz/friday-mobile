@@ -45,6 +45,8 @@ object Prefs {
     private const val KEY_INTRODUCE_PENDING = "introduce_pending"
     private const val KEY_INTRODUCE_LAST = "introduce_last"
     private const val KEY_QUESTIONS = "questions_from_computer"
+    private const val KEY_AWAY_SUMMARY = "away_summary"
+    private const val KEY_AWAY_LAST = "away_last_together_"
     private const val KEY_APPROVE = "approve_requests"
     private const val KEY_APPROVE_BIOMETRIC_ONLY = "approve_biometric_only"
     private const val KEY_WATCH_CONTROLS = "watch_controls"
@@ -375,6 +377,21 @@ object Prefs {
     fun setQuestionsFromComputer(ctx: Context, enabled: Boolean) {
         prefs(ctx).edit { putBoolean(KEY_QUESTIONS, enabled) }
         bump()
+    }
+
+    /** The "While you were away" summary after 15 minutes or more apart; on by default. */
+    fun awaySummary(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_AWAY_SUMMARY, true)
+
+    fun setAwaySummary(ctx: Context, enabled: Boolean) {
+        prefs(ctx).edit { putBoolean(KEY_AWAY_SUMMARY, enabled) }
+        bump()
+    }
+
+    /** When this phone was last linked to [hostKey] (`address:port`), in ms; 0 for never. */
+    fun awayLastTogether(ctx: Context, hostKey: String): Long = prefs(ctx).getLong(KEY_AWAY_LAST + hostKey, 0L)
+
+    fun setAwayLastTogether(ctx: Context, hostKey: String, ms: Long) {
+        prefs(ctx).edit { putLong(KEY_AWAY_LAST + hostKey, ms) }
     }
 
     /** Approve my computer's requests (sudo, polkit, the lock screen): off until chosen. */

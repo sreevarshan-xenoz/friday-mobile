@@ -553,6 +553,12 @@ fun HomeScreen(
                 // while the list is at its start, so they show below it; a list
                 // scrolled down keeps its place.
                 item(key = "#top") {}
+                // One quiet card when the phone was away 15 minutes or more.
+                dev.pocketdesk.android.ask.AwaySummary.card.value?.let { counts ->
+                    item(key = "#away") {
+                        AwayCard(counts) { dev.pocketdesk.android.ask.AwaySummary.dismiss(context) }
+                    }
+                }
                 // Only with a computer saved: the background features need
                 // one to send to (HomeCards).
                 // One system card at a time, Health first (UX1).
@@ -987,6 +993,19 @@ private fun RenameDialog(
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
         },
     )
+}
+
+/** What waited while the phone was away: counts only, one line, dismissable. */
+@Composable
+private fun AwayCard(counts: dev.pocketdesk.android.ask.AwaySummaryRule.Counts, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val text = dev.pocketdesk.android.ask.AwaySummary.text(context, counts) ?: return
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+            Text(text, style = MaterialTheme.typography.bodyMedium)
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.away_dismiss)) }
+        }
+    }
 }
 
 @Composable
