@@ -34,6 +34,17 @@ class FridayFeedRuleTest {
     }
 
     @Test
+    fun `a marker the computer already masked is not masked again`() {
+        val line = "curl -H Authorization: Bearer [secret masked] https://example.com"
+        assertEquals(line, HardStopRule.maskSecrets(line))
+        // Text around the marker is still masked.
+        val fake = listOf("super", "secret", "99").joinToString("")
+        val mixed = HardStopRule.maskSecrets("a [secret masked] b --token=$fake")
+        assertTrue(mixed.contains("[secret masked]"))
+        assertFalse(mixed.contains(fake))
+    }
+
+    @Test
     fun `caps entry count at 10 and handles off and error replies`() {
         val entriesJson = (0 until 13).joinToString(",") { i ->
             """{"id":"id-$i","what":"step $i","when":"10:00","ts":$i,"undoable":false}"""
