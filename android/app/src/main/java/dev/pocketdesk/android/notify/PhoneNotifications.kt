@@ -219,6 +219,7 @@ class PhoneNotificationListener : NotificationListenerService() {
     /** Clears from the computer (L1), thirty a minute. */
     private val clearBudget = NotificationActionRule.Budget(ClearRule.PER_MINUTE)
     private var answerConnectMs = 0L
+    private var lastRedialSeq = dev.pocketdesk.android.ui.RedialSignals.currentSeq()
 
     /** When a computer that said the phone is not paired was last dialed to look again (BB2). */
     private var recheckMs = 0L
@@ -1035,6 +1036,11 @@ class PhoneNotificationListener : NotificationListenerService() {
             own != null && RustCore.controlPeer() == null
         ) {
             val now = SystemClock.elapsedRealtime()
+            val seq = dev.pocketdesk.android.ui.RedialSignals.currentSeq()
+            if (seq != lastRedialSeq) {
+                lastRedialSeq = seq
+                answerConnectMs = 0L
+            }
             if (now - answerConnectMs >= 60_000L) {
                 answerConnectMs = now
                 RustCore.connectToPeer(own.address, own.controlPort, dev.pocketdesk.android.HostStore.wanIdentity(this, own.address))

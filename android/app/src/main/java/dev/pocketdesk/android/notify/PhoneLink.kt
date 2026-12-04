@@ -29,6 +29,11 @@ object PhoneLink {
     @Volatile
     private var pausedUntilMs = 0L
 
+    /** Let sends try again immediately (e.g. after a network change or screen unlock). */
+    fun clearPause() {
+        pausedUntilMs = 0L
+    }
+
     /** The first paired computer that said the phone is not paired with it, if any. */
     fun refuser(ctx: Context): HostStore.Host? =
         HostStore.hosts(ctx).firstOrNull { HostStore.pairedDesktopId(ctx, it.address) != null && RustCore.unpairedBy(it.address) }

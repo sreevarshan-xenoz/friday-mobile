@@ -1,79 +1,186 @@
-//! The home and internet dials of a session, raced (BG6).
+//! Candidate path racing with a short stagger and last-good path first.
 //!
-//! A phone that left its Wi-Fi tried the home road first and waited out its
-//! dial (10 s for a QUIC handshake to an address nothing answers) before the
-//! internet road was even started, so a session from away, or back after a
-//! network change, took that long to come up. Now both are started: home at
-//! once, the internet road after a short head start, so a computer on the
-//! same network is still reached at home without a relay or the DHT hearing
-//! of it. The first to give a session wins; the other is dropped where it
-//! stands (a dial dropped mid-handshake closes with it) and never installs.
+//! When more than one candidate path is known for a paired computer (e.g.
+//! Home/LAN/Tailscale and iroh WAN), dialing them sequentially wastes the full
+//! dial timeout (10 s+) whenever the first path is unreachable. Instead,
+//! candidates are ordered with the last-good path first and dialed concurrently
+//! with a short [`STAGGER`] (50 ms) between starts. The first candidate that
+//! completes its handshake wins and every other in-flight dial is cancelled
+//! immediately on drop.
 
-use std::future::Future;
+use std::collections::{HashMap, VecDeque};
+use std::future::{Future, poll_fn};
+use std::pin::Pin;
+use std::sync::{LazyLock, Mutex};
+use std::task::Poll;
 use std::time::Duration;
 
-/// How long home has to answer before the internet road starts as well. A
-/// handshake on the same network takes tens of milliseconds, so the road
-/// through the relays is only used when home is slow or silent.
-pub(crate) const INTERNET_HEAD_START: Duration = Duration::from_millis(300);
+/// Delay between starting consecutive candidate path dials.
+pub(crate) const STAGGER: Duration = Duration::from_millis(50);
 
-/// Which road a session came up by.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// Which road a session or control link came up by.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) enum Road {
     Home,
     Internet,
 }
 
-/// Why neither road gave a session: the reason each gave.
-#[derive(Debug, PartialEq, Eq)]
-pub(crate) struct BothFailed<E> {
-    pub home: E,
-    pub internet: E,
+/// Boxed `Send` dial future used by call sites with heterogeneous path futures.
+pub(crate) type BoxDial<'a, T, E> = Pin<Box<dyn Future<Output = Result<T, E>> + Send + 'a>>;
+
+/// Boxed factory creating a candidate dial future only when its stagger slot arrives.
+pub(crate) type BoxDialFn<'a, T, E> = Box<dyn FnOnce() -> BoxDial<'a, T, E> + Send + 'a>;
+
+/// In-memory memory of the last path that successfully completed a handshake
+/// per paired computer address.
+#[derive(Default)]
+pub(crate) struct LastGoodPaths(Mutex<HashMap<String, Road>>);
+
+impl LastGoodPaths {
+    pub(crate) fn get(&self, peer: &str) -> Option<Road> {
+        self.0
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(peer)
+            .copied()
+    }
+
+    pub(crate) fn record(&self, peer: &str, road: Road) {
+        self.0
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(peer.to_string(), road);
+    }
 }
 
-/// Run `home` and `internet`, the internet one starting after `head_start`
-/// or as soon as home has failed, and return the first session either
-/// gives, with the road it came by. When both fail, both reasons. Home wins
-/// a tie. The dial that does not win is dropped before it can finish.
-pub(crate) async fn race<T, E>(
-    home: impl Future<Output = Result<T, E>>,
-    internet: impl Future<Output = Result<T, E>>,
-    head_start: Duration,
-) -> Result<(Road, T), BothFailed<E>> {
-    tokio::pin!(home);
-    tokio::pin!(internet);
-    let head = tokio::time::sleep(head_start);
-    tokio::pin!(head);
-    let mut internet_started = false;
-    let mut home_failed: Option<E> = None;
-    let mut internet_failed: Option<E> = None;
-    loop {
-        // Home failing starts the other at once: nothing is left to prefer.
-        if home_failed.is_some() {
-            internet_started = true;
-        }
-        tokio::select! {
-            biased;
-            dialed = &mut home, if home_failed.is_none() => match dialed {
-                Ok(session) => return Ok((Road::Home, session)),
-                Err(reason) => home_failed = Some(reason),
-            },
-            () = &mut head, if !internet_started => internet_started = true,
-            dialed = &mut internet, if internet_started && internet_failed.is_none() => {
-                match dialed {
-                    Ok(session) => return Ok((Road::Internet, session)),
-                    Err(reason) => internet_failed = Some(reason),
-                }
-            }
-        }
-        match (home_failed.take(), internet_failed.take()) {
-            (Some(home), Some(internet)) => return Err(BothFailed { home, internet }),
-            (home, internet) => {
-                home_failed = home;
-                internet_failed = internet;
-            }
+static LAST_GOOD_PATHS: LazyLock<LastGoodPaths> = LazyLock::new(LastGoodPaths::default);
+
+pub(crate) fn last_good_road(peer: &str) -> Option<Road> {
+    LAST_GOOD_PATHS.get(peer)
+}
+
+pub(crate) fn record_good_road(peer: &str, road: Road) {
+    LAST_GOOD_PATHS.record(peer, road);
+}
+
+/// Order `candidates` so `preferred` (e.g. the last-good path) goes first while
+/// preserving the relative order of the remaining candidates.
+pub(crate) fn order_candidates<K: PartialEq, V>(
+    candidates: Vec<(K, V)>,
+    preferred: Option<&K>,
+) -> Vec<(K, V)> {
+    let Some(pref) = preferred else {
+        return candidates;
+    };
+    let Some(pos) = candidates.iter().position(|(k, _)| k == pref) else {
+        return candidates;
+    };
+    if pos == 0 {
+        return candidates;
+    }
+    let mut ordered = Vec::with_capacity(candidates.len());
+    let mut rest = Vec::with_capacity(candidates.len().saturating_sub(1));
+    for (idx, item) in candidates.into_iter().enumerate() {
+        if idx == pos {
+            ordered.push(item);
+        } else {
+            rest.push(item);
         }
     }
+    ordered.extend(rest);
+    ordered
+}
+
+/// Dial `candidates` concurrently with `stagger` between consecutive starts.
+///
+/// Candidate 0 starts immediately. Each subsequent candidate starts `stagger`
+/// after the previous one started, or immediately if all already-started
+/// candidates have failed. Returns `(winner_key, output)` for the first
+/// candidate whose future resolves to `Ok`, synchronously dropping every other
+/// in-flight future (and never invoking factories for unstarted candidates).
+/// Earlier-started candidates win ties. If all candidates fail, returns all
+/// `(key, err)` pairs.
+pub(crate) async fn race_staggered<K, T, E, F, Fut>(
+    candidates: Vec<(K, F)>,
+    stagger: Duration,
+) -> Result<(K, T), Vec<(K, E)>>
+where
+    K: Clone,
+    F: FnOnce() -> Fut,
+    Fut: Future<Output = Result<T, E>>,
+{
+    let mut pending: VecDeque<(K, F)> = candidates.into_iter().collect();
+    let Some((first_key, first_make)) = pending.pop_front() else {
+        return Err(Vec::new());
+    };
+
+    let mut active: Vec<(K, Pin<Box<Fut>>)> = Vec::with_capacity(pending.len() + 1);
+    active.push((first_key, Box::pin(first_make())));
+
+    let mut next_timer: Option<Pin<Box<tokio::time::Sleep>>> = if pending.is_empty() {
+        None
+    } else if stagger.is_zero() {
+        while let Some((key, make)) = pending.pop_front() {
+            active.push((key, Box::pin(make())));
+        }
+        None
+    } else {
+        Some(Box::pin(tokio::time::sleep(stagger)))
+    };
+
+    let mut errors: Vec<(K, E)> = Vec::new();
+
+    poll_fn(|cx| {
+        loop {
+            let mut i = 0;
+            while i < active.len() {
+                match active[i].1.as_mut().poll(cx) {
+                    Poll::Ready(Ok(session)) => {
+                        let key = active[i].0.clone();
+                        return Poll::Ready(Ok((key, session)));
+                    }
+                    Poll::Ready(Err(reason)) => {
+                        let (key, _) = active.remove(i);
+                        errors.push((key, reason));
+                    }
+                    Poll::Pending => {
+                        i += 1;
+                    }
+                }
+            }
+
+            if active.is_empty() {
+                if let Some((key, make)) = pending.pop_front() {
+                    active.push((key, Box::pin(make())));
+                    next_timer = if pending.is_empty() {
+                        None
+                    } else {
+                        Some(Box::pin(tokio::time::sleep(stagger)))
+                    };
+                    continue;
+                }
+                return Poll::Ready(Err(std::mem::take(&mut errors)));
+            }
+
+            if let Some(timer) = next_timer.as_mut()
+                && timer.as_mut().poll(cx).is_ready()
+            {
+                if let Some((key, make)) = pending.pop_front() {
+                    active.push((key, Box::pin(make())));
+                    next_timer = if pending.is_empty() {
+                        None
+                    } else {
+                        Some(Box::pin(tokio::time::sleep(stagger)))
+                    };
+                    continue;
+                }
+                next_timer = None;
+            }
+
+            return Poll::Pending;
+        }
+    })
+    .await
 }
 
 #[cfg(test)]
@@ -83,14 +190,12 @@ mod tests {
     use std::sync::atomic::{AtomicBool, Ordering};
     use tokio::time::{Instant, sleep};
 
-    /// A dial that gives `outcome` after `after`, and says when it is dropped
-    /// before it got there.
     fn dial(
         after: Duration,
         outcome: Result<&'static str, &'static str>,
         dropped: Arc<AtomicBool>,
         started: Arc<AtomicBool>,
-    ) -> impl Future<Output = Result<&'static str, String>> {
+    ) -> impl FnOnce() -> Pin<Box<dyn Future<Output = Result<&'static str, String>> + Send>> {
         struct DropFlag(Arc<AtomicBool>, bool);
         impl Drop for DropFlag {
             fn drop(&mut self) {
@@ -99,12 +204,14 @@ mod tests {
                 }
             }
         }
-        async move {
-            started.store(true, Ordering::SeqCst);
-            let mut flag = DropFlag(dropped, false);
-            sleep(after).await;
-            flag.1 = true;
-            outcome.map_err(String::from)
+        move || {
+            Box::pin(async move {
+                started.store(true, Ordering::SeqCst);
+                let mut flag = DropFlag(dropped, false);
+                sleep(after).await;
+                flag.1 = true;
+                outcome.map_err(String::from)
+            })
         }
     }
 
@@ -118,155 +225,220 @@ mod tests {
     const SECS: fn(u64) -> Duration = Duration::from_secs;
     const MS: fn(u64) -> Duration = Duration::from_millis;
 
-    /// A computer on the same network is reached at home, and the internet
-    /// road, which was never started, is never dialed.
-    #[tokio::test(start_paused = true)]
-    async fn home_answering_at_once_wins_and_the_internet_is_not_started() {
-        let (home_dropped, home_started) = flags();
-        let (net_dropped, net_started) = flags();
-        let began = Instant::now();
-        let won = race(
-            dial(MS(40), Ok("home"), home_dropped, home_started),
-            dial(SECS(1), Ok("net"), net_dropped, net_started.clone()),
-            INTERNET_HEAD_START,
-        )
-        .await;
-        assert_eq!(won, Ok((Road::Home, "home")));
-        assert_eq!(began.elapsed(), MS(40));
-        assert!(!net_started.load(Ordering::SeqCst), "never dialed");
-    }
-
-    /// Home slow past the head start: both run, and the internet road that
-    /// answers first wins; home, still dialing, is dropped.
-    #[tokio::test(start_paused = true)]
-    async fn the_internet_answering_first_wins_and_home_is_dropped() {
-        let (home_dropped, home_started) = flags();
-        let (net_dropped, net_started) = flags();
-        let began = Instant::now();
-        let won = race(
-            dial(SECS(10), Ok("home"), home_dropped.clone(), home_started),
-            dial(SECS(1), Ok("net"), net_dropped.clone(), net_started),
-            INTERNET_HEAD_START,
-        )
-        .await;
-        assert_eq!(won, Ok((Road::Internet, "net")));
-        // The head start, then the internet road's own dial: not 10 s.
-        assert_eq!(began.elapsed(), INTERNET_HEAD_START + SECS(1));
-        assert!(home_dropped.load(Ordering::SeqCst), "home was closed");
-        assert!(!net_dropped.load(Ordering::SeqCst));
-    }
-
-    /// Both roads are up and home is the quicker: home wins, the internet
-    /// road is dropped.
-    #[tokio::test(start_paused = true)]
-    async fn home_answering_after_the_head_start_still_beats_a_slower_internet() {
-        let (home_dropped, home_started) = flags();
-        let (net_dropped, net_started) = flags();
-        let won = race(
-            dial(MS(500), Ok("home"), home_dropped, home_started),
-            dial(SECS(2), Ok("net"), net_dropped.clone(), net_started),
-            INTERNET_HEAD_START,
-        )
-        .await;
-        assert_eq!(won, Ok((Road::Home, "home")));
-        assert!(
-            net_dropped.load(Ordering::SeqCst),
-            "the internet dial was closed"
+    #[test]
+    fn order_candidates_puts_last_good_first_and_keeps_relative_order() {
+        let candidates = vec![
+            ("lan", 1),
+            ("wifi_direct", 2),
+            ("tailscale", 3),
+            ("iroh", 4),
+        ];
+        let ordered = order_candidates(candidates, Some(&"tailscale"));
+        assert_eq!(
+            ordered,
+            vec![
+                ("tailscale", 3),
+                ("lan", 1),
+                ("wifi_direct", 2),
+                ("iroh", 4)
+            ]
         );
     }
 
-    /// Home refusing at once starts the internet road without the head
-    /// start: nothing is left to prefer.
-    #[tokio::test(start_paused = true)]
-    async fn home_failing_starts_the_internet_road_at_once() {
-        let (home_dropped, home_started) = flags();
-        let (net_dropped, net_started) = flags();
-        let began = Instant::now();
-        let won = race(
-            dial(MS(20), Err("refused"), home_dropped, home_started),
-            dial(SECS(1), Ok("net"), net_dropped, net_started),
-            INTERNET_HEAD_START,
-        )
-        .await;
-        assert_eq!(won, Ok((Road::Internet, "net")));
-        assert_eq!(began.elapsed(), MS(20) + SECS(1));
+    #[test]
+    fn last_good_paths_remembers_and_updates_per_peer() {
+        let store = LastGoodPaths::default();
+        assert_eq!(store.get("192.0.2.10"), None);
+        store.record("192.0.2.10", Road::Internet);
+        assert_eq!(store.get("192.0.2.10"), Some(Road::Internet));
+        assert_eq!(store.get("192.0.2.20"), None);
+        store.record("192.0.2.10", Road::Home);
+        assert_eq!(store.get("192.0.2.10"), Some(Road::Home));
     }
 
-    /// The internet road failing leaves home to finish, as slow as it is.
+    /// A computer on the same network answering within 50 ms wins before the
+    /// next candidate is even started.
     #[tokio::test(start_paused = true)]
-    async fn the_internet_failing_leaves_home_to_finish() {
+    async fn first_candidate_answering_within_stagger_wins_without_starting_others() {
         let (home_dropped, home_started) = flags();
         let (net_dropped, net_started) = flags();
         let began = Instant::now();
-        let won = race(
-            dial(SECS(4), Ok("home"), home_dropped, home_started),
-            dial(MS(100), Err("no relay"), net_dropped, net_started),
-            INTERNET_HEAD_START,
+        let won = race_staggered(
+            vec![
+                (
+                    Road::Home,
+                    dial(MS(30), Ok("home"), home_dropped, home_started),
+                ),
+                (
+                    Road::Internet,
+                    dial(SECS(1), Ok("net"), net_dropped, net_started.clone()),
+                ),
+            ],
+            STAGGER,
         )
         .await;
         assert_eq!(won, Ok((Road::Home, "home")));
-        assert_eq!(began.elapsed(), SECS(4));
+        assert_eq!(began.elapsed(), MS(30));
+        assert!(!net_started.load(Ordering::SeqCst), "never dialed");
     }
 
-    /// Neither gives a session: both reasons come back, once the later one
-    /// has failed (not the sum of the two).
+    /// Home silent past the 50 ms stagger: internet starts at 50 ms, answers
+    /// first, wins, and home is cancelled synchronously.
     #[tokio::test(start_paused = true)]
-    async fn both_failing_says_why_each_did() {
+    async fn slower_first_candidate_loses_and_is_dropped_when_second_wins() {
         let (home_dropped, home_started) = flags();
         let (net_dropped, net_started) = flags();
         let began = Instant::now();
-        let lost = race(
-            dial(SECS(10), Err("home timed out"), home_dropped, home_started),
-            dial(SECS(3), Err("relay refused"), net_dropped, net_started),
-            INTERNET_HEAD_START,
+        let won = race_staggered(
+            vec![
+                (
+                    Road::Home,
+                    dial(SECS(10), Ok("home"), home_dropped.clone(), home_started),
+                ),
+                (
+                    Road::Internet,
+                    dial(MS(120), Ok("net"), net_dropped.clone(), net_started),
+                ),
+            ],
+            STAGGER,
+        )
+        .await;
+        assert_eq!(won, Ok((Road::Internet, "net")));
+        assert_eq!(began.elapsed(), STAGGER + MS(120));
+        assert!(home_dropped.load(Ordering::SeqCst), "home was cancelled");
+        assert!(!net_dropped.load(Ordering::SeqCst));
+    }
+
+    /// Last-good path placed first starts at t = 0 and avoids paying the stagger
+    /// or waiting on a dead primary path.
+    #[tokio::test(start_paused = true)]
+    async fn last_good_path_first_starts_immediately_and_cancels_others() {
+        let (home_dropped, home_started) = flags();
+        let (net_dropped, net_started) = flags();
+        let candidates = order_candidates(
+            vec![
+                (
+                    Road::Home,
+                    dial(
+                        SECS(10),
+                        Ok("home"),
+                        home_dropped.clone(),
+                        home_started.clone(),
+                    ),
+                ),
+                (
+                    Road::Internet,
+                    dial(MS(40), Ok("net"), net_dropped, net_started.clone()),
+                ),
+            ],
+            Some(&Road::Internet),
+        );
+        let began = Instant::now();
+        let won = race_staggered(candidates, STAGGER).await;
+        assert_eq!(won, Ok((Road::Internet, "net")));
+        assert_eq!(began.elapsed(), MS(40));
+        assert!(net_started.load(Ordering::SeqCst));
+        assert!(!home_started.load(Ordering::SeqCst), "home never started");
+    }
+
+    /// Four candidates (LAN, Wi-Fi direct, Tailscale, iroh) staggered by 50 ms:
+    /// candidate 3 succeeds fastest once started, cancelling 1 and 2 and never
+    /// starting 4.
+    #[tokio::test(start_paused = true)]
+    async fn four_candidate_staggered_race_keeps_first_winner_and_cancels_rest() {
+        let (d1, s1) = flags();
+        let (d2, s2) = flags();
+        let (d3, s3) = flags();
+        let (d4, s4) = flags();
+        let began = Instant::now();
+        let won = race_staggered(
+            vec![
+                ("lan", dial(SECS(5), Ok("lan"), d1.clone(), s1.clone())),
+                (
+                    "wifi_direct",
+                    dial(SECS(5), Ok("wifi_direct"), d2.clone(), s2.clone()),
+                ),
+                (
+                    "tailscale",
+                    dial(MS(25), Ok("tailscale"), d3.clone(), s3.clone()),
+                ),
+                ("iroh", dial(MS(10), Ok("iroh"), d4, s4.clone())),
+            ],
+            STAGGER,
+        )
+        .await;
+        // tailscale is index 2 -> starts at 100 ms, finishes at 125 ms; iroh (150 ms) never starts.
+        assert_eq!(won, Ok(("tailscale", "tailscale")));
+        assert_eq!(began.elapsed(), MS(125));
+        assert!(s1.load(Ordering::SeqCst) && d1.load(Ordering::SeqCst));
+        assert!(s2.load(Ordering::SeqCst) && d2.load(Ordering::SeqCst));
+        assert!(s3.load(Ordering::SeqCst) && !d3.load(Ordering::SeqCst));
+        assert!(!s4.load(Ordering::SeqCst), "iroh was never started");
+    }
+
+    /// Early failure on candidate 0 starts candidate 1 at once without waiting
+    /// out the remaining stagger.
+    #[tokio::test(start_paused = true)]
+    async fn early_failure_starts_next_candidate_immediately() {
+        let (home_dropped, home_started) = flags();
+        let (net_dropped, net_started) = flags();
+        let began = Instant::now();
+        let won = race_staggered(
+            vec![
+                (
+                    Road::Home,
+                    dial(MS(10), Err("refused"), home_dropped, home_started),
+                ),
+                (
+                    Road::Internet,
+                    dial(MS(80), Ok("net"), net_dropped, net_started),
+                ),
+            ],
+            STAGGER,
+        )
+        .await;
+        assert_eq!(won, Ok((Road::Internet, "net")));
+        assert_eq!(began.elapsed(), MS(10) + MS(80));
+    }
+
+    /// All candidates failing returns every error once the slowest completes.
+    #[tokio::test(start_paused = true)]
+    async fn all_failing_returns_every_error() {
+        let (d1, s1) = flags();
+        let (d2, s2) = flags();
+        let began = Instant::now();
+        let lost = race_staggered(
+            vec![
+                (Road::Home, dial(SECS(10), Err("home timed out"), d1, s1)),
+                (Road::Internet, dial(SECS(3), Err("relay refused"), d2, s2)),
+            ],
+            STAGGER,
         )
         .await;
         assert_eq!(
             lost,
-            Err(BothFailed {
-                home: "home timed out".to_string(),
-                internet: "relay refused".to_string(),
-            })
+            Err(vec![
+                (Road::Internet, "relay refused".to_string()),
+                (Road::Home, "home timed out".to_string()),
+            ])
         );
-        assert_eq!(began.elapsed(), SECS(10), "the slower failure ends it");
+        assert_eq!(began.elapsed(), SECS(10));
     }
 
-    /// What the race saves: with home silent for its 10 s handshake timeout
-    /// and the internet road up in 1.5 s, a session that took 11.5 s one road
-    /// after the other comes up in 1.8 s.
+    /// Ties go to the earlier-started (preferred) candidate.
     #[tokio::test(start_paused = true)]
-    async fn a_silent_home_costs_the_head_start_not_the_handshake_timeout() {
-        let (home_dropped, home_started) = flags();
-        let (net_dropped, net_started) = flags();
-        let began = Instant::now();
-        let sequential = SECS(10) + MS(1500);
-        let won = race(
-            dial(SECS(10), Err("timed out"), home_dropped, home_started),
-            dial(MS(1500), Ok("net"), net_dropped, net_started),
-            INTERNET_HEAD_START,
-        )
-        .await;
-        assert_eq!(won, Ok((Road::Internet, "net")));
-        assert_eq!(began.elapsed(), MS(1800));
-        assert!(began.elapsed() * 6 < sequential);
-    }
-
-    /// Both answer in the same instant: home wins the tie.
-    #[tokio::test(start_paused = true)]
-    async fn a_tie_goes_to_home() {
-        let (home_dropped, home_started) = flags();
-        let (net_dropped, net_started) = flags();
-        let won = race(
-            dial(
-                INTERNET_HEAD_START + MS(500),
-                Ok("home"),
-                home_dropped,
-                home_started,
-            ),
-            dial(MS(500), Ok("net"), net_dropped, net_started),
-            INTERNET_HEAD_START,
+    async fn tie_goes_to_earlier_started_candidate() {
+        let (d1, s1) = flags();
+        let (d2, s2) = flags();
+        let won = race_staggered(
+            vec![
+                (Road::Home, dial(STAGGER + MS(500), Ok("home"), d1, s1)),
+                (Road::Internet, dial(MS(500), Ok("net"), d2.clone(), s2)),
+            ],
+            STAGGER,
         )
         .await;
         assert_eq!(won, Ok((Road::Home, "home")));
+        assert!(d2.load(Ordering::SeqCst));
     }
 }

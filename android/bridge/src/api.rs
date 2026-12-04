@@ -581,46 +581,105 @@ pub async fn connect_to_peer(
     use tracing::Instrument;
 
     let result = async move {
-        // The stream, and the road it came by.
-        let dialed: Result<(ControlDuplex, crate::Road), _> =
-            match conn_mgr.connect_named(&address, port, &identity).await {
-                Ok((stream, claims)) => {
-                    // U3: the computer's name, for the app to keep.
-                    crate::peer_names::note(&address, claims);
-                    Ok((Box::new(stream) as ControlDuplex, crate::Road::Home))
-                }
-                Err(home) => match wan_identity.as_deref().map(WanTarget::parse) {
-                    Some(Ok(target)) if INTERNET_PAUSE.may_try(&address, Instant::now()) => {
-                        tracing::info!(
-                            error = %home,
-                            "No control link at home; trying the internet road"
-                        );
-                        match dial_internet_control(&target, &identity, &address, true).await {
-                            Ok(stream) => {
-                                INTERNET_PAUSE.succeeded(&address);
-                                Ok((stream, crate::Road::Internet))
-                            }
-                            Err(e) => {
-                                tracing::warn!("The internet road failed too: {e}");
-                                INTERNET_PAUSE.failed(&address, Instant::now());
-                                Err(home)
-                            }
-                        }
-                    }
-                    Some(Ok(_)) => {
-                        tracing::debug!("The internet road failed a moment ago; not yet again");
-                        Err(home)
-                    }
-                    Some(Err(e)) => {
-                        tracing::warn!("Unusable WAN identity: {e}");
-                        Err(home)
-                    }
-                    None => Err(home),
-                },
-            };
+        use crate::dial_race::{
+            BoxDial, BoxDialFn, Road, STAGGER, last_good_road, order_candidates, race_staggered,
+            record_good_road,
+        };
+        enum ControlDialError {
+            Home(PocketdeskError),
+            Internet(String),
+        }
+
+        #[allow(clippy::type_complexity)]
+        let mut candidates: Vec<(
+            Road,
+            BoxDialFn<
+                '_,
+                (
+                    ControlDuplex,
+                    friday_mobile_core::protocol::connection::PeerClaims,
+                    Option<friday_mobile_core::streaming::LinkAcceptor>,
+                ),
+                ControlDialError,
+            >,
+        )> = Vec::with_capacity(2);
+
+        let home_mgr = conn_mgr.clone();
+        let home_addr = address.clone();
+        let home_id = identity.clone();
+        candidates.push((
+            Road::Home,
+            Box::new(move || {
+                Box::pin(async move {
+                    let (stream, claims) = home_mgr
+                        .connect_named(&home_addr, port, &home_id)
+                        .await
+                        .map_err(ControlDialError::Home)?;
+                    Ok((Box::new(stream) as ControlDuplex, claims, None))
+                }) as BoxDial<'_, _, _>
+            }),
+        ));
+
+        match wan_identity.as_deref().map(WanTarget::parse) {
+            Some(Ok(target)) if INTERNET_PAUSE.may_try(&address, Instant::now()) => {
+                let wan_addr = address.clone();
+                let wan_id = identity.clone();
+                candidates.push((
+                    Road::Internet,
+                    Box::new(move || {
+                        Box::pin(async move {
+                            dial_internet_control_parts(&target, &wan_id, &wan_addr, true)
+                                .await
+                                .map_err(ControlDialError::Internet)
+                        }) as BoxDial<'_, _, _>
+                    }),
+                ));
+            }
+            Some(Ok(_)) => {
+                tracing::debug!("The internet road failed a moment ago; not yet again");
+            }
+            Some(Err(e)) => {
+                tracing::warn!("Unusable WAN identity: {e}");
+            }
+            None => {}
+        }
+
+        let ordered = order_candidates(candidates, last_good_road(&address).as_ref());
+        let dialed = race_staggered(ordered, STAGGER).await;
         match dialed {
-            Ok((stream, road)) => Ok(run_control(stream, address, port, road).await),
-            Err(e) => {
+            Ok((road, (stream, claims, acceptor))) => {
+                record_good_road(&address, road);
+                // U3: the computer's name, for the app to keep.
+                crate::peer_names::note(&address, claims);
+                let proto_road = match road {
+                    Road::Home => crate::Road::Home,
+                    Road::Internet => {
+                        INTERNET_PAUSE.succeeded(&address);
+                        if let Some(acceptor) = acceptor {
+                            crate::link::spawn_acceptor(acceptor);
+                        }
+                        crate::Road::Internet
+                    }
+                };
+                Ok(run_control(stream, address, port, proto_road).await)
+            }
+            Err(errors) => {
+                let mut home_err = None;
+                for (road, err) in errors {
+                    match (road, err) {
+                        (Road::Home, ControlDialError::Home(e)) => home_err = Some(e),
+                        (Road::Internet, ControlDialError::Internet(e)) => {
+                            tracing::warn!("The internet road failed too: {e}");
+                            INTERNET_PAUSE.failed(&address, Instant::now());
+                        }
+                        _ => {}
+                    }
+                }
+                let e = home_err.unwrap_or_else(|| PocketdeskError::ConnectionFailed {
+                    address: address.clone(),
+                    port,
+                    reason: "connection failed".to_string(),
+                });
                 tracing::error!(error = %e, "Connection failed");
                 Ok(ConnectionState::Error(PocketdeskErrorDto::from(e)))
             }
@@ -2664,6 +2723,7 @@ pub async fn connect_streaming(
         dial_home(&address, streaming_port, monitor_index, codec_caps, mode)
             .await
             .map_err(DialFailed::into_message)?;
+    crate::dial_race::record_good_road(&address, crate::dial_race::Road::Home);
 
     install_streaming(
         generation,
@@ -2903,13 +2963,13 @@ async fn dial_home(
     connected.map_err(DialFailed::from_error)
 }
 
-/// Connect to a computer's screen with both roads dialed at once (BG6): home
-/// at once, the internet road once home has had [`INTERNET_HEAD_START`] to
-/// answer (or has failed). The first to give a session is the one installed,
-/// and the other is dropped mid-dial. Without a usable internet identity it is
-/// [`connect_streaming`]. Returns the road it came by, `"lan"` or `"wan"`.
+/// Connect to a computer's session with both candidate roads dialed concurrently
+/// with a short stagger ([`STAGGER`], last-good road first). The first to
+/// complete its handshake is installed, and the other is dropped mid-dial.
+/// Without a usable internet identity it falls back to [`connect_streaming`].
+/// Returns the road it came by, `"lan"` or `"wan"`.
 ///
-/// [`INTERNET_HEAD_START`]: crate::dial_race::INTERNET_HEAD_START
+/// [`STAGGER`]: crate::dial_race::STAGGER
 pub async fn connect_streaming_race(
     address: String,
     port: u16,
@@ -2918,7 +2978,10 @@ pub async fn connect_streaming_race(
     codec_caps: u8,
     mode: friday_mobile_core::streaming::SessionMode,
 ) -> Result<&'static str, String> {
-    use crate::dial_race::{INTERNET_HEAD_START, Road, race};
+    use crate::dial_race::{
+        BoxDial, BoxDialFn, Road, STAGGER, last_good_road, order_candidates, race_staggered,
+        record_good_road,
+    };
     let target = match WanTarget::parse(&identity_json) {
         Ok(target) => target,
         Err(e) => {
@@ -2936,25 +2999,49 @@ pub async fn connect_streaming_race(
     };
     *crate::SESSION_STATUS.lock().unwrap() = SessionStatus::Connecting;
 
-    // From away (the control link is by the internet road) home is a long
-    // shot, so the road starts with it.
-    let head_start = if crate::link::home_unreachable(&address).await {
-        Duration::ZERO
+    // From away (the control link is by the internet road) home is a long shot.
+    let preferred = last_good_road(&address);
+    let preferred = if preferred.is_some() {
+        preferred
+    } else if crate::link::home_unreachable(&address).await {
+        Some(Road::Internet)
     } else {
-        INTERNET_HEAD_START
+        None
     };
-    let home = async {
-        dial_home(&address, streaming_port, monitor_index, codec_caps, mode)
-            .await
-            .map(|dialed| (dialed, None))
-    };
-    let internet = async {
-        dial_wan(&address, target, monitor_index, codec_caps, mode)
-            .await
-            .map(|(dialed, dial)| (dialed, Some(dial)))
-    };
-    match race(home, internet, head_start).await {
+
+    let home_addr = address.clone();
+    let wan_addr = address.clone();
+    #[allow(clippy::type_complexity)]
+    let candidates: Vec<(
+        Road,
+        BoxDialFn<'_, (Dialed, Option<friday_mobile_core::streaming::IrohDial>), DialFailed>,
+    )> = vec![
+        (
+            Road::Home,
+            Box::new(move || {
+                Box::pin(async move {
+                    dial_home(&home_addr, streaming_port, monitor_index, codec_caps, mode)
+                        .await
+                        .map(|dialed| (dialed, None))
+                }) as BoxDial<'_, _, _>
+            }),
+        ),
+        (
+            Road::Internet,
+            Box::new(move || {
+                Box::pin(async move {
+                    dial_wan(&wan_addr, target, monitor_index, codec_caps, mode)
+                        .await
+                        .map(|(dialed, dial)| (dialed, Some(dial)))
+                }) as BoxDial<'_, _, _>
+            }),
+        ),
+    ];
+
+    let ordered = order_candidates(candidates, preferred.as_ref());
+    match race_staggered(ordered, STAGGER).await {
         Ok((road, ((client, packet_rx, audio_rx), dial))) => {
+            record_good_road(&address, road);
             tracing::info!(?road, "The first road to answer carries the session");
             let port = if road == Road::Home {
                 streaming_port
@@ -2974,19 +3061,27 @@ pub async fn connect_streaming_race(
             .await
             .map(|()| road_name(road == Road::Internet))
         }
-        Err(failed) => {
-            let message = format!(
-                "LAN: {} · WAN: {}",
-                failed.home.message, failed.internet.message
-            );
-            let retryable = [&failed.home, &failed.internet]
+        Err(errors) => {
+            let mut home = None;
+            let mut internet = None;
+            for (road, err) in errors {
+                match road {
+                    Road::Home => home = Some(err),
+                    Road::Internet => internet = Some(err),
+                }
+            }
+            let home = home.unwrap_or_else(|| DialFailed::plain("LAN dial failed".to_string()));
+            let internet =
+                internet.unwrap_or_else(|| DialFailed::plain("WAN dial failed".to_string()));
+            let message = format!("LAN: {} · WAN: {}", home.message, internet.message);
+            let retryable = [&home, &internet]
                 .iter()
                 .any(|dial| dial.record.as_ref().is_some_and(|r| r.is_retryable));
             // The home road's record when it has one, else the internet's.
-            let kept = if failed.home.record.is_some() {
-                &failed.home
+            let kept = if home.record.is_some() {
+                &home
             } else {
-                &failed.internet
+                &internet
             };
             kept.set_status(&message, retryable);
             Err(message)
@@ -3094,15 +3189,22 @@ impl WanTarget {
     }
 }
 
-/// The control channel over the internet road (T10a): dial the computer's
-/// iroh endpoint as this phone's own iroh key, open the one stream, and run
-/// the same handshake as at home. `use_relays` is false only in tests.
-pub(crate) async fn dial_internet_control(
+/// Dial the internet control stream and run the control handshake, returning
+/// the stream, peer claims, and optional transfer-link acceptor without
+/// mutating global state so a losing raced dial leaves no side effects.
+pub(crate) async fn dial_internet_control_parts(
     target: &WanTarget,
     identity: &friday_mobile_core::protocol::kdeconnect::DeviceIdentity,
     address: &str,
     use_relays: bool,
-) -> Result<ControlDuplex, String> {
+) -> Result<
+    (
+        ControlDuplex,
+        friday_mobile_core::protocol::connection::PeerClaims,
+        Option<friday_mobile_core::streaming::LinkAcceptor>,
+    ),
+    String,
+> {
     let dht = if target.dht {
         friday_mobile_core::streaming::dht_resolver().await.ok()
     } else {
@@ -3127,11 +3229,26 @@ pub(crate) async fn dial_internet_control(
         )
         .await
         .map_err(|e| e.to_string())?;
+    Ok((Box::new(stream), claims, acceptor))
+}
+
+/// The control channel over the internet road (T10a): dial the computer's
+/// iroh endpoint as this phone's own iroh key, open the one stream, and run
+/// the same handshake as at home. `use_relays` is false only in tests.
+#[cfg(test)]
+pub(crate) async fn dial_internet_control(
+    target: &WanTarget,
+    identity: &friday_mobile_core::protocol::kdeconnect::DeviceIdentity,
+    address: &str,
+    use_relays: bool,
+) -> Result<ControlDuplex, String> {
+    let (stream, claims, acceptor) =
+        dial_internet_control_parts(target, identity, address, use_relays).await?;
     crate::peer_names::note(address, claims);
     if let Some(acceptor) = acceptor {
         crate::link::spawn_acceptor(acceptor);
     }
-    Ok(Box::new(stream))
+    Ok(stream)
 }
 
 /// Request remote screen streaming over the iroh WAN path.
@@ -3162,6 +3279,7 @@ pub async fn connect_streaming_wan(
         dial_wan(&address, target, monitor_index, codec_caps, mode)
             .await
             .map_err(DialFailed::into_message)?;
+    crate::dial_race::record_good_road(&address, crate::dial_race::Road::Internet);
 
     install_streaming(
         generation,

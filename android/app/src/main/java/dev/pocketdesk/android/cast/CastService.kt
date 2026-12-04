@@ -482,12 +482,12 @@ class CastService : Service() {
 
     /** The session: connect, wait to be admitted, show, and watch it. */
     private fun run(port: Int) {
-        val connected =
-            RustCore.connectCast(address, port, soundAlone, webcam, windowsOnly).recoverCatching { lan ->
-                if (finished) throw lan
-                val identity = HostStore.wanIdentity(this, address) ?: throw lan
-                RustCore.connectCastWan(address, identity, soundAlone, webcam, windowsOnly).getOrThrow()
-            }
+        val identity = HostStore.wanIdentity(this, address)
+        val connected = if (identity != null) {
+            RustCore.connectCastRace(address, port, identity, soundAlone, webcam, windowsOnly)
+        } else {
+            RustCore.connectCast(address, port, soundAlone, webcam, windowsOnly)
+        }
         if (finished) return
         connected.exceptionOrNull()?.let {
             failOrPause(failed(plainErrorText(it.message)))
