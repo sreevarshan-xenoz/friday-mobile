@@ -2014,6 +2014,34 @@ pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeSendPan
     to_jstring(&mut env, json)
 }
 
+/// Fetch the latest things FRIDAY did on its own: `{"ok": "{feed json}"}` or `{"error": reason}`.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeSendFridayFeed(
+    mut env: JNIEnv<'_>,
+    _class: JClass<'_>,
+    address: JString<'_>,
+    port: jint,
+) -> jstring {
+    let address = jstring_to_string(&mut env, &address);
+    let json = envelope(RUNTIME.block_on(friday_ask::send_feed(address, port as u16)));
+    to_jstring(&mut env, json)
+}
+
+/// Undo one autonomous action entry by `id`: `{"ok": "{reply json}"}` or `{"error": reason}`.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeSendFridayUndo(
+    mut env: JNIEnv<'_>,
+    _class: JClass<'_>,
+    address: JString<'_>,
+    port: jint,
+    id: JString<'_>,
+) -> jstring {
+    let address = jstring_to_string(&mut env, &address);
+    let id = jstring_to_string(&mut env, &id);
+    let json = envelope(RUNTIME.block_on(friday_ask::send_undo(address, port as u16, id)));
+    to_jstring(&mut env, json)
+}
+
 /// The computer's state (F2): `{"ok": "{\"cpu\", \"memory\", ...}"}`.
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeSystemState(

@@ -34,6 +34,128 @@ pub const AWAY_SUMMARY: &str = "kdeconnect.pocketdesk.away_summary";
 /// approvals_missed}`, counts only.
 pub const AWAY_SUMMARY_REPLY: &str = "kdeconnect.pocketdesk.away_summary_reply";
 
+/// Phone → computer: `{}` — ask for the latest things FRIDAY did on its own
+/// (up to 10 entries, secrets masked, 120 chars per line). Answered with
+/// [`FRIDAY_FEED_REPLY`]. Under the Ask FRIDAY permission.
+pub const FRIDAY_FEED: &str = "kdeconnect.pocketdesk.friday_feed";
+
+/// Computer → phone: `{entries: [{id, what, when, ts, undoable}], off?}` or
+/// `{error, detail?}`.
+pub const FRIDAY_FEED_REPLY: &str = "kdeconnect.pocketdesk.friday_feed_reply";
+
+/// Phone → computer: `{id}` — undo one file write from [`FRIDAY_FEED`].
+/// Answered with [`FRIDAY_UNDO_REPLY`]. Under the Ask FRIDAY permission.
+pub const FRIDAY_UNDO: &str = "kdeconnect.pocketdesk.friday_undo";
+
+/// Computer → phone: `{id?, ok, message?, error?, detail?}`.
+pub const FRIDAY_UNDO_REPLY: &str = "kdeconnect.pocketdesk.friday_undo_reply";
+
+/// Most entries a feed reply carries.
+pub const MAX_FEED_ENTRIES: usize = 10;
+
+/// Most characters a feed line carries.
+pub const MAX_FEED_LINE: usize = 120;
+
+/// One item in the "FRIDAY did X" feed.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct FeedEntry {
+    pub id: String,
+    pub what: String,
+    pub when: String,
+    pub ts: i64,
+    pub undoable: bool,
+}
+
+/// Clean one single-line feed string (dropping control/bidi chars and collapsing
+/// whitespace) and cap it at `limit` chars with `…`.
+pub fn clean_feed_line(text: &str, limit: usize) -> Option<String> {
+    let stripped: String = text
+        .chars()
+        .filter(|c| !is_bidi_mark(*c))
+        .map(|c| if c.is_control() { ' ' } else { c })
+        .collect();
+    let collapsed = stripped.split_whitespace().collect::<Vec<_>>().join(" ");
+    if collapsed.is_empty() {
+        return None;
+    }
+    if collapsed.chars().count() <= limit {
+        return Some(collapsed);
+    }
+    let cut: String = collapsed.chars().take(limit.saturating_sub(1)).collect();
+    Some(format!("{}…", cut.trim_end()))
+}
+
+/// Sanitize and build a [`FRIDAY_FEED_REPLY`] body from raw feed JSON output.
+pub fn feed_reply_from_ctl(value: &serde_json::Value) -> serde_json::Value {
+    let off = value.get("off").and_then(|v| v.as_bool()).unwrap_or(false);
+    let mut entries = Vec::new();
+    if let Some(arr) = value.get("entries").and_then(|v| v.as_array()) {
+        for item in arr.iter().take(MAX_FEED_ENTRIES) {
+            let Some(id) = id_of(item) else { continue };
+            let Some(what) = item
+                .get("what")
+                .and_then(|v| v.as_str())
+                .and_then(|s| clean_feed_line(s, MAX_FEED_LINE))
+            else {
+                continue;
+            };
+            let when = item
+                .get("when")
+                .and_then(|v| v.as_str())
+                .and_then(|s| clean_feed_line(s, 32))
+                .unwrap_or_default();
+            let ts = item.get("ts").and_then(|v| v.as_i64()).unwrap_or(0);
+            let undoable = item
+                .get("undoable")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false);
+            entries.push(FeedEntry {
+                id,
+                what,
+                when,
+                ts,
+                undoable,
+            });
+        }
+    }
+    let mut body = serde_json::json!({ "entries": entries });
+    if off {
+        body["off"] = serde_json::Value::Bool(true);
+    }
+    body
+}
+
+/// Build an error [`FRIDAY_FEED_REPLY`] body.
+pub fn feed_error_body(reason: &str, detail: Option<&str>) -> serde_json::Value {
+    answer_error_body(reason, detail)
+}
+
+/// Build a [`FRIDAY_UNDO`] packet body.
+pub fn undo_body(id: &str) -> serde_json::Value {
+    serde_json::json!({ "id": id })
+}
+
+/// Build a [`FRIDAY_UNDO_REPLY`] body.
+pub fn undo_reply_body(
+    id: Option<&str>,
+    ok: bool,
+    message: Option<&str>,
+    error: Option<&str>,
+) -> serde_json::Value {
+    let mut map = serde_json::Map::new();
+    if let Some(id) = id {
+        map.insert("id".to_string(), serde_json::Value::String(id.to_string()));
+    }
+    map.insert("ok".to_string(), serde_json::Value::Bool(ok));
+    if let Some(m) = message.and_then(|s| clean_feed_line(s, MAX_DETAIL)) {
+        map.insert("message".to_string(), serde_json::Value::String(m));
+    }
+    if let Some(e) = error.and_then(|s| clean_feed_line(s, MAX_DETAIL)) {
+        map.insert("error".to_string(), serde_json::Value::String(e));
+    }
+    serde_json::Value::Object(map)
+}
+
 /// The packet body for [`AWAY_SUMMARY`].
 pub fn away_summary_body(since_unix: u64) -> serde_json::Value {
     serde_json::json!({ "since_unix": since_unix })
@@ -392,6 +514,48 @@ mod tests {
         assert_eq!(
             body,
             json!({"answers_ready": 2, "alerts_missed": 0, "asks_waiting": 1, "approvals_missed": 0})
+        );
+    }
+
+    #[test]
+    fn feed_reply_caps_entries_and_line_length_and_drops_bad_ids() {
+        let long_what = format!("power-profile: {}\nmore", "a".repeat(150));
+        let mut raw_entries = Vec::new();
+        for i in 0..12 {
+            raw_entries.push(json!({
+                "id": format!("id-{i}"),
+                "what": if i == 0 { long_what.clone() } else { format!("step {i}") },
+                "when": "14:23",
+                "ts": 100 + i,
+                "undoable": i == 1,
+            }));
+        }
+        raw_entries.push(json!({
+            "id": "bad id!",
+            "what": "ignored",
+            "when": "14:23",
+            "ts": 1,
+            "undoable": true,
+        }));
+        let reply = feed_reply_from_ctl(&json!({ "entries": raw_entries }));
+        let arr = reply["entries"].as_array().unwrap();
+        assert_eq!(arr.len(), MAX_FEED_ENTRIES);
+        assert_eq!(
+            arr[0]["what"].as_str().unwrap().chars().count(),
+            MAX_FEED_LINE
+        );
+        assert!(arr[0]["what"].as_str().unwrap().ends_with('…'));
+        assert_eq!(arr[1]["undoable"], true);
+        assert_eq!(arr[2]["undoable"], false);
+
+        assert_eq!(undo_body("id-1"), json!({"id": "id-1"}));
+        assert_eq!(
+            undo_reply_body(Some("id-1"), true, Some("restored"), None),
+            json!({"id": "id-1", "ok": true, "message": "restored"})
+        );
+        assert_eq!(
+            undo_reply_body(Some("id-1"), false, None, Some("changed")),
+            json!({"id": "id-1", "ok": false, "error": "changed"})
         );
     }
 }

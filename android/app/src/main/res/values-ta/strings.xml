@@ -1390,4 +1390,14 @@
         <item quantity="one">%1$d ஒப்புதல் தவறியது</item>
         <item quantity="other">%1$d ஒப்புதல்கள் தவறின</item>
     </plurals>
+    <string name="card_friday_did">FRIDAY செய்தவை</string>
+    <string name="friday_feed_title">%1$s இல் FRIDAY செய்தவை</string>
+    <string name="friday_feed_loading">%1$s இடம் கேட்கிறது…</string>
+    <string name="friday_feed_off">இந்தப் பட்டியல் %1$s இல் அணைக்கப்பட்டுள்ளது.</string>
+    <string name="friday_feed_empty">FRIDAY தானாக சமீபத்தில் எதுவும் செய்யவில்லை.</string>
+    <string name="friday_feed_timed_out">%1$s நேரத்தில் பதிலளிக்கவில்லை.</string>
+    <string name="friday_feed_undo">செயல்தவிர்</string>
+    <string name="friday_feed_undoing">செயல்தவிர்க்கிறது…</string>
+    <string name="friday_feed_undone">செயல்தவிர்க்கப்பட்டது.</string>
+    <string name="friday_feed_cant_undo">செயல்தவிர்க்க முடியவில்லை: %1$s</string>
 </resources>

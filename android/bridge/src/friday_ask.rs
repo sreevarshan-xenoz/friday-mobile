@@ -5,8 +5,9 @@ use std::sync::{LazyLock, Mutex};
 use std::time::Duration;
 
 use friday_mobile_core::protocol::friday_ask::{
-    AWAY_SUMMARY, AWAY_SUMMARY_REPLY, FRIDAY_ACK, FRIDAY_ANSWER, FRIDAY_ASK, FRIDAY_PANIC,
-    answer_of, ask_body, away_summary_body, clean_question, clean_text, id_of, with_id,
+    AWAY_SUMMARY, AWAY_SUMMARY_REPLY, FRIDAY_ACK, FRIDAY_ANSWER, FRIDAY_ASK, FRIDAY_FEED,
+    FRIDAY_FEED_REPLY, FRIDAY_PANIC, FRIDAY_UNDO, FRIDAY_UNDO_REPLY, answer_of, ask_body,
+    away_summary_body, clean_question, clean_text, id_of, undo_body, with_id,
 };
 use friday_mobile_core::protocol::kdeconnect::NetworkPacket;
 
@@ -93,6 +94,36 @@ pub async fn send_away_summary(
     crate::api::query_peer(&address, port, &packet, AWAY_SUMMARY_REPLY, AWAY_WITHIN)
         .await
         .map(|body| body.to_string())
+}
+
+const FEED_WITHIN: Duration = Duration::from_secs(12);
+const UNDO_WITHIN: Duration = Duration::from_secs(16);
+
+fn map_timeout(err: String) -> String {
+    if err.to_lowercase().contains("timeout") || err.to_lowercase().contains("timed out") {
+        "timed_out".to_string()
+    } else {
+        err
+    }
+}
+
+/// Ask the computer for the latest things FRIDAY did on its own.
+pub async fn send_feed(address: String, port: u16) -> Result<String, String> {
+    let packet = NetworkPacket::new(FRIDAY_FEED).with_body(serde_json::json!({}));
+    crate::api::query_peer(&address, port, &packet, FRIDAY_FEED_REPLY, FEED_WITHIN)
+        .await
+        .map(|body| body.to_string())
+        .map_err(map_timeout)
+}
+
+/// Ask the computer to undo one feed entry by `id`.
+pub async fn send_undo(address: String, port: u16, id: String) -> Result<String, String> {
+    let id = id_of(&serde_json::json!({ "id": id })).ok_or_else(|| "empty".to_string())?;
+    let packet = NetworkPacket::new(FRIDAY_UNDO).with_body(undo_body(&id));
+    crate::api::query_peer(&address, port, &packet, FRIDAY_UNDO_REPLY, UNDO_WITHIN)
+        .await
+        .map(|body| body.to_string())
+        .map_err(map_timeout)
 }
 
 /// How long to wait for the computer to stop FRIDAY: its panic switch stops a

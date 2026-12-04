@@ -1406,4 +1406,14 @@
         <item quantity="many">%1$d aprobaciones perdidas</item>
         <item quantity="other">%1$d aprobaciones perdidas</item>
     </plurals>
+    <string name="card_friday_did">Qué hizo FRIDAY</string>
+    <string name="friday_feed_title">Qué hizo FRIDAY en %1$s</string>
+    <string name="friday_feed_loading">Preguntando a %1$s…</string>
+    <string name="friday_feed_off">Esta lista está desactivada en %1$s.</string>
+    <string name="friday_feed_empty">FRIDAY no ha hecho nada por su cuenta últimamente.</string>
+    <string name="friday_feed_timed_out">%1$s no respondió a tiempo.</string>
+    <string name="friday_feed_undo">Deshacer</string>
+    <string name="friday_feed_undoing">Deshaciendo…</string>
+    <string name="friday_feed_undone">Deshecho.</string>
+    <string name="friday_feed_cant_undo">No se pudo deshacer: %1$s</string>
 </resources>

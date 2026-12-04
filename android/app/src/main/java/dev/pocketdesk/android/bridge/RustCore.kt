@@ -230,6 +230,8 @@ object RustCore {
     private external fun nativeSendAskAck(address: String, port: Int, id: String): String
     private external fun nativeAskKnowsIds(address: String, port: Int): Boolean
     private external fun nativeSendPanic(address: String, port: Int): String
+    private external fun nativeSendFridayFeed(address: String, port: Int): String
+    private external fun nativeSendFridayUndo(address: String, port: Int, id: String): String
     private external fun nativeTakeLinks(): String
     private external fun nativeTakeCommands(): String
     private external fun nativeTakeDials(): String
@@ -1294,6 +1296,13 @@ object RustCore {
 
     /** Stop FRIDAY on the computer (its panic switch): what FRIDAY said, or the reason it could not. */
     fun sendPanic(address: String, port: Int): Result<String> = envelope(nativeSendPanic(address, port))
+
+    /** Fetch the latest things FRIDAY did on its own on the computer. */
+    fun sendFridayFeed(address: String, port: Int): Result<String> = envelope(nativeSendFridayFeed(address, port))
+
+    /** Ask the computer to undo one entry from the "FRIDAY did" feed. */
+    fun sendFridayUndo(address: String, port: Int, id: String): Result<String> =
+        envelope(nativeSendFridayUndo(address, port, id))
 
     /** Each computer's last word on whether it is in use (N7), by "address:port". */
     fun inUseAnswers(): Map<String, dev.pocketdesk.android.notify.ToastWhere.Answer> =
