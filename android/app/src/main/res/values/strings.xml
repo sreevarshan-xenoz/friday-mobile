@@ -149,6 +149,7 @@
     <string name="mode_change">Change input mode</string>
     <string name="ring_pc">Ring the computer</string>
     <string name="paired">Paired ✓</string>
+    <string name="paired_tap_connect">Paired. Tap Connect to view the screen.</string>
     <string name="privacy_error">Privacy: %1$s</string>
     <string name="view_only_error">View-only: %1$s</string>
     <string name="full_quality_on">Full quality: on</string>

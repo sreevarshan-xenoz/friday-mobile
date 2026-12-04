@@ -33,6 +33,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.OutlinedButton
@@ -178,6 +179,8 @@ private const val DESKTOP_APP_URL = "https://github.com/sreevarshan-xenoz/friday
  */
 @Composable
 fun HomeScreen(
+    pairedNotice: Boolean = false,
+    onPairedNoticeShown: () -> Unit = {},
     onConnect: (HostStore.Host) -> Unit,
     onRemote: (HostStore.Host) -> Unit,
     onSound: (HostStore.Host) -> Unit,
@@ -274,11 +277,21 @@ fun HomeScreen(
     // itself (a line at the bottom had stayed, unannounced).
     val snackbar = remember { SnackbarHostState() }
     val resources = LocalResources.current
+    val pairedTapConnect = stringResource(R.string.paired_tap_connect)
     var wakeSaid by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(wakeSaid) {
         wakeSaid?.let {
-            snackbar.showSnackbar(it)
+            snackbar.showSnackbar(
+                it,
+                duration = if (it == pairedTapConnect) SnackbarDuration.Long else SnackbarDuration.Short,
+            )
             wakeSaid = null
+        }
+    }
+    LaunchedEffect(pairedNotice) {
+        if (pairedNotice) {
+            wakeSaid = pairedTapConnect
+            onPairedNoticeShown()
         }
     }
     // F6: computers announcing themselves on this network, browsed while
@@ -782,12 +795,19 @@ fun HomeScreen(
     }
 
     pairingFor?.let { host ->
+        var pairedHere by remember(host) { mutableStateOf(false) }
         PairingSheet(
             address = host.address,
             controlPort = host.controlPort,
             message = null,
-            onDismiss = { pairingFor = null },
+            onDismiss = {
+                pairingFor = null
+                if (pairedHere) {
+                    wakeSaid = pairedTapConnect
+                }
+            },
             onPaired = {
+                pairedHere = true
                 // The sheet saved the computer's id; Home reads its word
                 // again now rather than at the next 3 s pass.
                 scope.launch {

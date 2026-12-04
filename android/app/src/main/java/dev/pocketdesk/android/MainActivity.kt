@@ -38,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import dev.pocketdesk.android.bluetooth.BluetoothNotice
+import dev.pocketdesk.android.pair.AfterPairing
 import dev.pocketdesk.android.pair.SessionPins
 import dev.pocketdesk.android.bridge.RustCore
 import dev.pocketdesk.android.ui.ConnectScreen
@@ -372,6 +373,7 @@ class MainActivity : ComponentActivity() {
                 }
                 Surface(modifier = Modifier.fillMaxSize()) {
                     var sessionKey by rememberSaveable { mutableStateOf<String?>(null) }
+                    var pairedNoticePending by rememberSaveable { mutableStateOf(false) }
                     // Home-family route (home list / add form / settings),
                     // kept as a name so it survives process save/restore.
                     var route by rememberSaveable { mutableStateOf(Route.HOME) }
@@ -478,7 +480,11 @@ class MainActivity : ComponentActivity() {
                                     Prefs.markIntroducePending(ctx, address)
                                     pairLink.value = null
                                     maybeRequestNotificationPermission()
-                                    sessionKey = "$address|${link.streamPort}|${link.controlPort}"
+                                    if (AfterPairing.nextAfterPairing() == AfterPairing.Next.RETURN_TO_HOME) {
+                                        route = Route.HOME
+                                        sessionKey = null
+                                        pairedNoticePending = true
+                                    }
                                 },
                                 onBack = { pairLink.value = null },
                             )
@@ -543,6 +549,8 @@ class MainActivity : ComponentActivity() {
                                     )
 
                                     else -> HomeScreen(
+                                        pairedNotice = pairedNoticePending,
+                                        onPairedNoticeShown = { pairedNoticePending = false },
                                         onConnect = { host ->
                                             HostStore.save(this@MainActivity, host)
                                             dev.pocketdesk.android.shortcuts.Shortcuts.reportConnected(
@@ -655,6 +663,10 @@ class MainActivity : ComponentActivity() {
                                     controlPort = session.controlPort,
                                     inPictureInPicture = inPictureInPicture.value,
                                     askLock = lockAskSignal.intValue,
+                                    onPairedExit = {
+                                        pairedNoticePending = true
+                                        sessionKey = null
+                                    },
                                     onExit = { sessionKey = null },
                                 )
                             }

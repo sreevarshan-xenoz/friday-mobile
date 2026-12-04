@@ -134,6 +134,7 @@
     <string name="mode_change">உள்ளீட்டு முறையை மாற்று</string>
     <string name="ring_pc">கணினியை ஒலிக்கச் செய்</string>
     <string name="paired">இணைக்கப்பட்டது ✓</string>
+    <string name="paired_tap_connect">இணைக்கப்பட்டது. திரையைப் பார்க்க இணை என்பதைத் தட்டுங்கள்.</string>
     <string name="privacy_error">தனியுரிமை: %1$s</string>
     <string name="view_only_error">பார்வை மட்டும்: %1$s</string>
     <string name="full_quality_on">முழு தரம்: இயக்கம்</string>
