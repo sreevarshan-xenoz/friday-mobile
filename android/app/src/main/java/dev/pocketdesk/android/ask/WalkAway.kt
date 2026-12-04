@@ -84,6 +84,16 @@ object WalkAway {
             line = { host, detail -> ctx.getString(R.string.walk_away_text, host, detail) },
         )
 
+    /** The app knows the link to [address] is back (stream or control link up): clear the card now. */
+    fun linkBack(address: String?) {
+        synchronized(lock) {
+            val key = state.peerKey ?: return
+            if (address != null && !key.startsWith("$address:")) return
+            state = WalkAwayRule.step(state, key, true, SystemClock.elapsedRealtime())
+            card.value = null
+        }
+    }
+
     /** Dismiss the walk-away card for this leave. */
     fun dismiss() {
         synchronized(lock) {
