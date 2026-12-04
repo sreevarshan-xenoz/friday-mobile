@@ -159,6 +159,17 @@ object HardStopRule {
 
     /** Mask credentials, tokens, flags, and private-key headers with `***`. */
     fun maskSecrets(text: String): String {
+        // What the computer already masked stays as it is: masking its marker
+        // again would cut it in two ("Bearer *** masked]").
+        if (ALREADY_MASKED in text) {
+            return text.split(ALREADY_MASKED).joinToString(ALREADY_MASKED) { maskSecretsInner(it) }
+        }
+        return maskSecretsInner(text)
+    }
+
+    private const val ALREADY_MASKED = "[secret masked]"
+
+    private fun maskSecretsInner(text: String): String {
         var masked = PEM_KEY.replace(text, "***")
         masked = URL_CREDS.replace(masked) { m -> "${m.groupValues[1]}:***@" }
         masked = CLI_FLAG_SECRET.replace(masked) { m ->
