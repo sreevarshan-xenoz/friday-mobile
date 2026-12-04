@@ -238,6 +238,8 @@ pub fn capability_for(packet_type: &str) -> Option<Capability> {
         crate::protocol::friday_ask::FRIDAY_ASK => Capability::FridayAsk,
         // Stop FRIDAY on this computer (its panic switch), from the phone.
         crate::protocol::friday_ask::FRIDAY_PANIC => Capability::FridayAsk,
+        // The phone has stored an answer: the computer can forget it.
+        crate::protocol::friday_ask::FRIDAY_ACK => Capability::FridayAsk,
         _ => return None,
     })
 }

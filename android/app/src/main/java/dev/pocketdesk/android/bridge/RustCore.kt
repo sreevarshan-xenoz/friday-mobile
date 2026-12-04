@@ -225,7 +225,9 @@ object RustCore {
     private external fun nativeTakeFileOffers(): String
     private external fun nativeSendLink(address: String, port: Int, url: String): String
     private external fun nativeSendNote(address: String, port: Int, text: String): String
-    private external fun nativeSendAsk(address: String, port: Int, text: String, question: String): String
+    private external fun nativeSendAsk(address: String, port: Int, text: String, question: String, id: String): String
+    private external fun nativeSendAskAck(address: String, port: Int, id: String): String
+    private external fun nativeAskKnowsIds(address: String, port: Int): Boolean
     private external fun nativeSendPanic(address: String, port: Int): String
     private external fun nativeTakeLinks(): String
     private external fun nativeTakeCommands(): String
@@ -1271,9 +1273,19 @@ object RustCore {
     fun sendNote(address: String, port: Int, text: String): Result<Unit> =
         envelope(nativeSendNote(address, port, text)).map { }
 
-    /** Ask FRIDAY on the computer (Ask FRIDAY); a refusal or error fails with its reason. */
-    fun sendAsk(address: String, port: Int, text: String, question: String? = null): Result<String> =
-        envelope(nativeSendAsk(address, port, text, question.orEmpty()))
+    /**
+     * Ask FRIDAY on the computer (Ask FRIDAY); a refusal or error fails with its reason.
+     * A request [id] lets a computer that knows ids replay a lost answer instead of asking twice.
+     */
+    fun sendAsk(address: String, port: Int, text: String, question: String? = null, id: String? = null): Result<String> =
+        envelope(nativeSendAsk(address, port, text, question.orEmpty(), id.orEmpty()))
+
+    /** Tell the computer the answer to request [id] is stored here, so it can forget it. */
+    fun sendAskAck(address: String, port: Int, id: String): Result<Unit> =
+        envelope(nativeSendAskAck(address, port, id)).map { }
+
+    /** Whether this computer has echoed a request id since the app started (so it replays lost answers). */
+    fun askKnowsIds(address: String, port: Int): Boolean = nativeAskKnowsIds(address, port)
 
     /** Stop FRIDAY on the computer (its panic switch): what FRIDAY said, or the reason it could not. */
     fun sendPanic(address: String, port: Int): Result<String> = envelope(nativeSendPanic(address, port))

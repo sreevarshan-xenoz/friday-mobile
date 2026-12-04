@@ -2,10 +2,14 @@
 //! computer and getting its answer back.
 //! Under the Ask FRIDAY permission, off until the owner turns it on for a phone.
 
-/// Phone → computer: `{text, question?}`.
+/// Phone → computer: `{text, question?, id?}`. The optional `id` is the
+/// phone's request id: the computer keeps an answer until the phone
+/// acknowledges it with [`FRIDAY_ACK`], and replays it if the same id is
+/// asked again (a phone or computer without ids ignores the field).
 pub const FRIDAY_ASK: &str = "kdeconnect.pocketdesk.friday_ask";
 
-/// Computer → phone: `{answer}` or `{error: reason, detail?}`.
+/// Computer → phone: `{answer, id?}` or `{error: reason, detail?, id?}`
+/// (`id` echoes the ask's request id).
 /// Reasons: `not_allowed`, `empty`, `not_installed`, `not_running`,
 /// `needs_confirmation`, `failed`, `timed_out`.
 pub const FRIDAY_ANSWER: &str = "kdeconnect.pocketdesk.friday_answer";
@@ -16,6 +20,13 @@ pub const FRIDAY_ANSWER: &str = "kdeconnect.pocketdesk.friday_answer";
 /// answered with [`FRIDAY_ANSWER`] (`{answer}`: what FRIDAY said, or
 /// `{error}`). Under the Ask FRIDAY permission.
 pub const FRIDAY_PANIC: &str = "kdeconnect.pocketdesk.friday_panic";
+
+/// Phone → computer: `{id}`, the phone has stored the answer to request `id`,
+/// so the computer can forget it. No reply. Under the Ask FRIDAY permission.
+pub const FRIDAY_ACK: &str = "kdeconnect.pocketdesk.friday_ack";
+
+/// The most characters a request id keeps.
+pub const MAX_ID: usize = 64;
 
 /// The most characters the shared text keeps.
 pub const MAX_TEXT: usize = crate::protocol::note::MAX_NOTE;
@@ -115,6 +126,26 @@ pub fn request_text(text: &str, question: Option<&str>) -> String {
         return q.to_string();
     }
     format!("{q}\n\nUse this text as context:\n\"\"\"\n{text}\n\"\"\"")
+}
+
+/// A request id from a packet body: 1 to [`MAX_ID`] ASCII letters, digits,
+/// `-` or `_`; anything else counts as no id.
+pub fn id_of(body: &serde_json::Value) -> Option<String> {
+    let id = body.get("id")?.as_str()?;
+    let ok = !id.is_empty()
+        && id.len() <= MAX_ID
+        && id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
+    ok.then(|| id.to_string())
+}
+
+/// `body` with the request `id` added, when there is one.
+pub fn with_id(mut body: serde_json::Value, id: Option<&str>) -> serde_json::Value {
+    if let (Some(id), Some(map)) = (id, body.as_object_mut()) {
+        map.insert("id".to_string(), serde_json::Value::String(id.to_string()));
+    }
+    body
 }
 
 /// The packet body for `kdeconnect.pocketdesk.friday_ask`.
@@ -298,5 +329,30 @@ mod tests {
         let cut = clean_detail(&long_detail);
         assert_eq!(cut.chars().count(), MAX_DETAIL);
         assert!(cut.ends_with('…'));
+    }
+
+    #[test]
+    fn request_ids_are_checked_and_optional() {
+        assert_eq!(
+            id_of(&json!({"id": "3f2a-B_9"})).as_deref(),
+            Some("3f2a-B_9")
+        );
+        assert_eq!(id_of(&json!({})), None);
+        assert_eq!(id_of(&json!({"id": ""})), None);
+        assert_eq!(id_of(&json!({"id": "a b"})), None);
+        assert_eq!(id_of(&json!({"id": 7})), None);
+        assert_eq!(id_of(&json!({"id": "x".repeat(MAX_ID + 1)})), None);
+        // An old phone's body parses as before.
+        assert!(ask_of(&json!({"text": "hi"})).is_some());
+        assert_eq!(
+            with_id(answer_ok_body("a"), Some("q1")),
+            json!({"answer": "a", "id": "q1"})
+        );
+        assert_eq!(with_id(answer_ok_body("a"), None), json!({"answer": "a"}));
+        // The id never changes how an answer reads.
+        assert_eq!(
+            answer_of(&with_id(answer_ok_body("a"), Some("q1"))),
+            Ok("a".to_string())
+        );
     }
 }

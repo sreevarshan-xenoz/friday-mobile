@@ -190,12 +190,21 @@ object AskOutboxRule {
      * Reconcile [state] after a send attempt finishes:
      * - [SendOutcome.ANSWERED] / [SendOutcome.EXPLICIT_FAILURE]: remove queued item and sent marker.
      * - [SendOutcome.UNREACHABLE]: clear sent marker and keep queued item to retry on reconnect.
-     * - [SendOutcome.AMBIGUOUS_FAILURE]: remove queued item, keep sent marker until expiry so a retry never asks twice.
+     * - [SendOutcome.AMBIGUOUS_FAILURE]: remove queued item, keep sent marker until expiry so a retry never asks twice;
+     *   except when the computer replays answers by request id ([idAware]): then it is retried like UNREACHABLE.
      */
-    fun finishSent(state: State, id: String, outcome: SendOutcome, nowMs: Long): FinishResult {
+    fun finishSent(
+        state: State,
+        id: String,
+        outcome: SendOutcome,
+        nowMs: Long,
+        idAware: Boolean = false,
+    ): FinishResult {
         val pruned = prune(state, nowMs)
         val existing = pruned.state.queue.firstOrNull { it.id == id }
-        return when (outcome) {
+        val effective =
+            if (outcome == SendOutcome.AMBIGUOUS_FAILURE && idAware) SendOutcome.UNREACHABLE else outcome
+        return when (effective) {
             SendOutcome.ANSWERED, SendOutcome.EXPLICIT_FAILURE -> FinishResult(
                 state = State(
                     queue = pruned.state.queue.filterNot { it.id == id },

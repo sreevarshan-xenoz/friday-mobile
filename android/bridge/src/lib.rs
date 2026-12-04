@@ -1930,6 +1930,7 @@ pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeSendAsk
     port: jint,
     text: JString<'_>,
     question: JString<'_>,
+    id: JString<'_>,
 ) -> jstring {
     let address = jstring_to_string(&mut env, &address);
     let text = jstring_to_string(&mut env, &text);
@@ -1937,9 +1938,49 @@ pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeSendAsk
         let q = jstring_to_string(&mut env, &question);
         if q.trim().is_empty() { None } else { Some(q) }
     };
-    let json =
-        envelope(RUNTIME.block_on(friday_ask::send_ask(address, port as u16, text, question)));
+    let id = {
+        let id = jstring_to_string(&mut env, &id);
+        if id.trim().is_empty() { None } else { Some(id) }
+    };
+    let json = envelope(RUNTIME.block_on(friday_ask::send_ask(
+        address,
+        port as u16,
+        text,
+        question,
+        id,
+    )));
     to_jstring(&mut env, json)
+}
+
+/// Tell the computer the phone stored the answer to request `id`: `{"ok": ""}` or `{"error": reason}`.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeSendAskAck(
+    mut env: JNIEnv<'_>,
+    _class: JClass<'_>,
+    address: JString<'_>,
+    port: jint,
+    id: JString<'_>,
+) -> jstring {
+    let address = jstring_to_string(&mut env, &address);
+    let id = jstring_to_string(&mut env, &id);
+    let json = envelope(
+        RUNTIME
+            .block_on(friday_ask::send_ack(address, port as u16, id))
+            .map(|()| String::new()),
+    );
+    to_jstring(&mut env, json)
+}
+
+/// Whether this computer has echoed a request id since the app started: `true` or `false`.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeAskKnowsIds(
+    mut env: JNIEnv<'_>,
+    _class: JClass<'_>,
+    address: JString<'_>,
+    port: jint,
+) -> jboolean {
+    let address = jstring_to_string(&mut env, &address);
+    friday_ask::knows_ids(&address, port as u16) as jboolean
 }
 
 /// Stop FRIDAY on the computer (its panic switch): `{"ok": "what FRIDAY said"}` or `{"error": reason}`.
