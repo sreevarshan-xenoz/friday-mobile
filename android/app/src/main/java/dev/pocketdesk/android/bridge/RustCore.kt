@@ -382,6 +382,7 @@ object RustCore {
             if (watchingNetwork) return
             watchingNetwork = true
         }
+        dev.pocketdesk.android.ask.AskOutbox.start(context)
         runCatching {
             androidx.core.content.ContextCompat.registerReceiver(
                 context,

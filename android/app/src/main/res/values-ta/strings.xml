@@ -1070,6 +1070,9 @@
     <string name="ask_chat_sharing">பகிர்கிறது</string>
     <string name="ask_chat_retry">மீண்டும் முயலவும்</string>
     <string name="ask_chat_default_question">இது எதைப் பற்றியது?</string>
+    <string name="ask_waiting_to_send">அனுப்பக் காத்திருக்கிறது</string>
+    <string name="ask_not_sent_too_old">அனுப்பப்படவில்லை: மிகவும் பழையது</string>
+    <string name="ask_outbox_full">அனுப்பக் காத்திருக்கும் கேள்விகள் அதிகம் (அதிகபட்சம் 5). ஒன்றை ரத்து செய்யவும் அல்லது அது அனுப்பப்படும் வரை காத்திருக்கவும்.</string>
     <string name="ask_log_title">சமீபத்திய பதில்கள்</string>
     <string name="ask_log_link_summary">இந்த ஃபோன் பதிலளித்த கேள்விகளும் ஒப்புதல்களும்</string>
     <string name="ask_log_summary">இந்த ஃபோன் எதற்கு ஆம் அல்லது இல்லை என்றது: கணினியின் கேள்விகளும் அது கேட்ட ஒப்புதல்களும். இந்த ஃபோனில் மட்டும் வைக்கப்படும், எங்கும் அனுப்பப்படாது.</string>

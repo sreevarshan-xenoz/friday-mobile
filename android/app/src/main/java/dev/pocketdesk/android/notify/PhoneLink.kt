@@ -120,6 +120,8 @@ object PhoneLink {
             }
             Log.d(TAG, "not sent to ${host.address}, pausing a minute: ${it.message}")
             pausedUntilMs = SystemClock.elapsedRealtime() + PAUSE_MS
+        }.also {
+            if (it.isSuccess) dev.pocketdesk.android.ask.AskOutbox.flushIfWaiting(ctx)
         }.isSuccess
     }
 

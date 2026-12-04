@@ -62,6 +62,8 @@ data class ChatMessage(
     val id: Long,
     val kind: Kind,
     val text: String,
+    val outboxId: String? = null,
+    val retryable: Boolean = true,
 ) {
     enum class Kind { Me, Friday, Shared, Error }
 }
@@ -85,6 +87,7 @@ fun AskChatScreen(
     onCopy: (String) -> Unit,
     onRetry: () -> Unit,
     onClose: () -> Unit,
+    onCancel: (String) -> Unit = {},
 ) {
     var input by remember { mutableStateOf("") }
     val list = rememberLazyListState()
@@ -153,10 +156,10 @@ fun AskChatScreen(
             ) {
                 items(messages, key = { it.id }) { m ->
                     when (m.kind) {
-                        ChatMessage.Kind.Me -> MeBubble(m.text)
+                        ChatMessage.Kind.Me -> MeBubble(m.text, m.outboxId, onCancel)
                         ChatMessage.Kind.Shared -> SharedCard(m.text)
                         ChatMessage.Kind.Friday -> FridayBubble(m.text, onCopy = { onCopy(m.text) })
-                        ChatMessage.Kind.Error -> ErrorBubble(m.text, onRetry)
+                        ChatMessage.Kind.Error -> ErrorBubble(m.text, if (m.retryable) onRetry else null)
                     }
                 }
                 if (thinking) item(key = "thinking") { ThinkingBubble(stringResource(R.string.ask_friday_asking, computer)) }
@@ -205,8 +208,8 @@ fun AskChatScreen(
 }
 
 @Composable
-private fun MeBubble(text: String) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+private fun MeBubble(text: String, outboxId: String?, onCancel: (String) -> Unit) {
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End) {
         Text(
             text,
             color = MaterialTheme.colorScheme.onPrimary,
@@ -216,6 +219,22 @@ private fun MeBubble(text: String) {
                 .background(MaterialTheme.colorScheme.primary)
                 .padding(horizontal = 14.dp, vertical = 10.dp),
         )
+        if (outboxId != null) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier.padding(top = 2.dp),
+            ) {
+                Text(
+                    stringResource(R.string.ask_waiting_to_send),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                TextButton(onClick = { onCancel(outboxId) }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        }
     }
 }
 
@@ -271,7 +290,7 @@ private fun FridayBubble(text: String, onCopy: () -> Unit) {
 }
 
 @Composable
-private fun ErrorBubble(text: String, onRetry: () -> Unit) {
+private fun ErrorBubble(text: String, onRetry: (() -> Unit)?) {
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.Start) {
         Text(
             text,
@@ -282,7 +301,9 @@ private fun ErrorBubble(text: String, onRetry: () -> Unit) {
                 .background(MaterialTheme.colorScheme.errorContainer)
                 .padding(horizontal = 14.dp, vertical = 10.dp),
         )
-        TextButton(onClick = onRetry) { Text(stringResource(R.string.ask_chat_retry)) }
+        if (onRetry != null) {
+            TextButton(onClick = onRetry) { Text(stringResource(R.string.ask_chat_retry)) }
+        }
     }
 }
 

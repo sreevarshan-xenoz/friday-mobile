@@ -1087,6 +1087,9 @@
     <string name="ask_chat_sharing">Sharing</string>
     <string name="ask_chat_retry">Try again</string>
     <string name="ask_chat_default_question">What is this about?</string>
+    <string name="ask_waiting_to_send">Waiting to send</string>
+    <string name="ask_not_sent_too_old">not sent: too old</string>
+    <string name="ask_outbox_full">Too many questions waiting to send (5 max). Cancel one or wait until it sends.</string>
     <string name="ask_log_title">Recent answers</string>
     <string name="ask_log_link_summary">The questions and approvals this phone answered</string>
     <string name="ask_log_summary">What this phone said Yes or No to: the computer\'s questions and the approvals it asked for. Kept only on this phone, never sent.</string>

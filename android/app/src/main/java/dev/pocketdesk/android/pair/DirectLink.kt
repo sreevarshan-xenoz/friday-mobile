@@ -109,6 +109,7 @@ object DirectLinkNetwork {
                         bound = network
                         cm.bindProcessToNetwork(network)
                     }
+                    dev.pocketdesk.android.ask.AskOutbox.flushAsync(context.applicationContext, force = true)
                     if (continuation.isActive) continuation.resume(JoinOutcome.Joined(network))
                 }
 
