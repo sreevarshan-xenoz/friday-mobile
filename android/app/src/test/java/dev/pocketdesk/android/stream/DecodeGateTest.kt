@@ -10,7 +10,9 @@ class DecodeGateTest {
         // A screen switch stops the stream while its connect is still in
         // flight; the decode loop that starts afterwards must not run.
         val gate = DecodeGate()
+        assertFalse(gate.isStopped)
         gate.stop()
+        assertTrue(gate.isStopped)
         assertFalse(gate.open())
         assertFalse(gate.isOpen)
     }

@@ -298,6 +298,7 @@ object RustCore {
     private external fun nativeSetViewOnly(enabled: Boolean): String
     private external fun nativeSetFullQuality(enabled: Boolean): String
     private external fun nativeSendQualityPreset(preset: Int): String
+    private external fun nativeRequestKeyframe()
     private external fun nativeStartMic(): String
     private external fun nativeSendMicOpus(opus: ByteArray): String
     private external fun nativeStopMic(): String
@@ -1663,6 +1664,15 @@ object RustCore {
      */
     fun sendQualityPreset(preset: Int): Result<Unit> =
         envelope(nativeSendQualityPreset(preset)).map { }
+
+    /**
+     * Ask the desktop for an immediate IDR keyframe over the active streaming
+     * control channel (decoder lost reference or session resumed). Non-blocking;
+     * best-effort when a streaming connection is up.
+     */
+    fun requestKeyframe() {
+        runCatching { nativeRequestKeyframe() }
+    }
 
     // Wire ids shared with InputPacket::QualityPreset in the Rust core.
     const val PRESET_AUTO = 0

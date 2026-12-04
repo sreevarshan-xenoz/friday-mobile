@@ -70,10 +70,26 @@ class H264Decoder(
     /** Fired from the decode thread when the desktop closes the stream, with its reason. */
     var onClosed: ((String) -> Unit)? = null
 
+    /**
+     * Fired from the decode thread when the decoder needs a fresh IDR frame
+     * (reference lost, re-seed stalled, or non-keyframe arrived while awaiting).
+     */
+    var onNeedKeyframe: (() -> Unit)? = null
+
+    /** Monotonic timestamp (`SystemClock.elapsedRealtime()`) when the handshake began. */
+    @Volatile
+    var connectStartedAtMs: Long = 0L
+
     private var codec: MediaCodec? = null
+    @Volatile
+    private var preparedCodec: MediaCodec? = null
+    private val prepareLock = Any()
     private var configW = width
     private var configH = height
     private var mime = MIME_AVC
+    private var loopStartedMs = 0L
+    private var prewarmed = false
+    private var firstFrameRendered = false
 
     /**
      * The run since the latest keyframe: that keyframe and every frame fed
@@ -86,10 +102,11 @@ class H264Decoder(
     private var runBytes = 0L
 
     /**
-     * Set when a frame could not be fed: until the next keyframe, every
-     * P-frame would decode against a missing reference, so they are skipped.
+     * Set when a frame could not be fed or at session start before the first
+     * IDR: until the next keyframe, every P-frame would decode against a
+     * missing reference, so they are skipped and a keyframe is requested.
      */
-    private var awaitingKeyframe = false
+    private val keyframePolicy = KeyframeRequestPolicy()
 
     /**
      * When each fed-but-not-yet-rendered access unit went in, and the moment the
@@ -151,16 +168,61 @@ class H264Decoder(
     }
 
     /**
-     * Blocking decode loop. Waits for the first keyframe to learn the codec,
-     * configures MediaCodec, then repeatedly pulls a batch of frames and
-     * feeds them, rendering every decoded output buffer to the surface
-     * immediately.
+     * Pre-create, configure, and start the default H.264 decoder during the
+     * network handshake so decoding starts at the first frame without waiting
+     * for codec setup. If the server negotiates HEVC or [prepare] fails,
+     * [start] swaps or falls back seamlessly.
+     */
+    fun prepare() {
+        if (gate.isStopped) return
+        val created = runCatching { buildStartedCodec(MIME_AVC, configW, configH) }
+            .onFailure { Log.w(TAG, "pre-warm codec failed, will open on first keyframe: ${it.message}") }
+            .getOrNull() ?: return
+        synchronized(prepareLock) {
+            if (gate.isStopped) {
+                runCatching { created.stop() }
+                runCatching { created.release() }
+            } else {
+                preparedCodec = created
+            }
+        }
+    }
+
+    /** Release any pre-warmed decoder if [start] did not take it. */
+    fun releasePrepared() {
+        val leftover = synchronized(prepareLock) {
+            preparedCodec.also { preparedCodec = null }
+        } ?: return
+        runCatching { leftover.stop() }
+        runCatching { leftover.release() }
+    }
+
+    private fun takePrepared(): MediaCodec? =
+        synchronized(prepareLock) {
+            preparedCodec.also { preparedCodec = null }
+        }
+
+    /**
+     * Blocking decode loop. Uses the [prepare]d MediaCodec if ready (or opens
+     * one on the first keyframe as a fallback), then repeatedly pulls a batch
+     * of frames and feeds them, rendering every decoded output buffer to the
+     * surface immediately.
      */
     fun start() {
-        // A stop that came while the stream was still connecting wins.
-        if (!gate.open()) return
         var mediaCodec: MediaCodec? = null
         try {
+            // A stop that came while the stream was still connecting wins.
+            if (!gate.open()) return
+            loopStartedMs = SystemClock.elapsedRealtime()
+            firstFrameRendered = false
+            var fedFirstKeyframe = false
+            mediaCodec = takePrepared()
+            prewarmed = mediaCodec != null
+            if (mediaCodec != null) {
+                mime = MIME_AVC
+                resetTimings()
+                codec = mediaCodec
+            }
             val bufferInfo = MediaCodec.BufferInfo()
             // Liveness baseline. The bridge only clears its "active" flag on an
             // explicit stop, so a desktop-side teardown (server kick, Wi-Fi
@@ -227,6 +289,12 @@ class H264Decoder(
                 setQuiet(false)
                 for (frame in frames) {
                     if (!gate.isOpen) break
+                    if (!frame.isKeyframe && keyframePolicy.awaitingKeyframe) {
+                        if (keyframePolicy.onSkippedNonKeyframe(SystemClock.elapsedRealtime())) {
+                            onNeedKeyframe?.invoke()
+                        }
+                        continue
+                    }
                     if (mediaCodec == null) {
                         // Annex-B access-unit sniffing needs a keyframe header.
                         if (!frame.isKeyframe) continue
@@ -234,7 +302,8 @@ class H264Decoder(
                         mediaCodec = openCodec(mime)
                     } else if (frame.isKeyframe) {
                         // R4 C2: the server's fallback ladder can rebuild
-                        // mid-session on a different codec (HEVC → H.264).
+                        // mid-session on a different codec (HEVC → H.264), or
+                        // a pre-warmed H.264 codec may receive HEVC on frame 0.
                         // Keyframes are the only safe place to notice —
                         // re-sniff and swap if the header disagrees.
                         val sniffed = sniffMime(frame.data)
@@ -245,10 +314,13 @@ class H264Decoder(
                                 runCatching { mediaCodec.release() }
                                 mediaCodec = replacement
                                 mime = sniffed
-                                onCodec?.invoke(codecLabel(sniffed))
+                                if (fedFirstKeyframe) {
+                                    onCodec?.invoke(codecLabel(sniffed))
+                                }
                             }
                         }
                     }
+                    if (frame.isKeyframe) fedFirstKeyframe = true
                     feed(mediaCodec, bufferInfo, frame.data, frame.isKeyframe)
                 }
             }
@@ -261,6 +333,7 @@ class H264Decoder(
             if (gate.isOpen) onStalled?.invoke()
         } finally {
             gate.stop()
+            releasePrepared()
             mediaCodec?.let { opened ->
                 runCatching { opened.stop() }
                 runCatching { opened.release() }
@@ -269,12 +342,16 @@ class H264Decoder(
         }
     }
 
+    private fun buildStartedCodec(mime: String, width: Int, height: Int): MediaCodec =
+        MediaCodec.createDecoderByType(mime).also {
+            it.configure(buildFormat(mime, width, height), surface, null, 0)
+            it.start()
+        }
+
     /** Create + configure + start a decoder instance for [mime] at the
      * current known size. */
     private fun openCodec(mime: String): MediaCodec =
-        MediaCodec.createDecoderByType(mime).also {
-            it.configure(buildFormat(mime, configW, configH), surface, null, 0)
-            it.start()
+        buildStartedCodec(mime, configW, configH).also {
             resetTimings()
             codec = it
         }
@@ -290,18 +367,20 @@ class H264Decoder(
         isKeyframe: Boolean,
     ) {
         if (isKeyframe) {
-            awaitingKeyframe = false
+            keyframePolicy.onKeyframe()
             run.clear()
             runBytes = 0
-        } else if (awaitingKeyframe) {
+        } else if (keyframePolicy.awaitingKeyframe) {
             return
         }
         val inIndex = dequeueInput(codec, info)
         if (inIndex < 0) {
             Log.w(TAG, "decoder took no input; skipping to the next keyframe")
-            awaitingKeyframe = true
             run.clear()
             runBytes = 0
+            if (keyframePolicy.onLostReference(SystemClock.elapsedRealtime())) {
+                onNeedKeyframe?.invoke()
+            }
             return
         }
         remember(data)
@@ -384,6 +463,16 @@ class H264Decoder(
         fedAt: Long?,
     ) {
         codec.releaseOutputBuffer(index, true)
+        if (!firstFrameRendered) {
+            firstFrameRendered = true
+            val nowMs = SystemClock.elapsedRealtime()
+            val decodeMs = nowMs - loopStartedMs
+            val totalMs = if (connectStartedAtMs > 0L) nowMs - connectStartedAtMs else -1L
+            Log.i(
+                TAG,
+                "first frame rendered in $decodeMs ms (connect+decode $totalMs ms, prewarmed=$prewarmed)",
+            )
+        }
         reportTimings(fedAt)
     }
 
@@ -429,7 +518,9 @@ class H264Decoder(
                 }
                 if (inIndex < 0) {
                     Log.w(TAG, "re-seed stalled after $i of ${seeds.size} frames")
-                    awaitingKeyframe = true
+                    if (keyframePolicy.onLostReference(SystemClock.elapsedRealtime())) {
+                        onNeedKeyframe?.invoke()
+                    }
                     break
                 }
                 codec.getInputBuffer(inIndex)?.let { buf ->
@@ -440,7 +531,11 @@ class H264Decoder(
                 codec.queueInputBuffer(inIndex, 0, seed.size, System.nanoTime() / 1000, flags)
                 discardOutput(codec)
             }
-        }.onFailure { awaitingKeyframe = true }
+        }.onFailure {
+            if (keyframePolicy.onLostReference(SystemClock.elapsedRealtime())) {
+                onNeedKeyframe?.invoke()
+            }
+        }
         return true
     }
 

@@ -764,6 +764,26 @@ fun RemoteScreen(
     // at registration.
     val pipNow = rememberUpdatedState(inPictureInPicture)
     val statusNow = rememberUpdatedState(streamStatus)
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle) {
+        var paused = false
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            when (event) {
+                androidx.lifecycle.Lifecycle.Event.ON_PAUSE -> paused = true
+                androidx.lifecycle.Lifecycle.Event.ON_RESUME -> {
+                    if (paused) {
+                        paused = false
+                        if (statusNow.value is StreamStatus.Up) {
+                            RustCore.requestKeyframe()
+                        }
+                    }
+                }
+                else -> Unit
+            }
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
     DisposableEffect(address) {
         val handler = Handler(Looper.getMainLooper())
         val callback = object : ConnectivityManager.NetworkCallback() {

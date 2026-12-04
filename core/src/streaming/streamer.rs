@@ -1294,6 +1294,7 @@ impl StreamingServer {
 
             let mut encoder =
                 VideoEncoder::new(encoder_config).context("Failed to create video encoder")?;
+            encoder.request_keyframe();
             // R4 C2: the rung we actually landed on after any startup fallback.
             // Resolution rebuilds clone this (not `base_config`) so a session
             // that fell back to hardware→software at startup doesn't oscillate
@@ -1348,6 +1349,7 @@ impl StreamingServer {
             // A still screen sends nothing to a client that needs no idle
             // repeats; a fresh picture owed to it goes through (`idle_repeats`).
             let mut repeat_gate = super::idle_repeats::RepeatGate::new(no_idle_repeats);
+            repeat_gate.refresh();
 
             loop {
                 tokio::select! {
@@ -1447,6 +1449,8 @@ impl StreamingServer {
                                     );
                                     encoder_preferred = e.config().clone();
                                     encoder = e;
+                                    encoder.request_keyframe();
+                                    repeat_gate.refresh();
                                     encode_errs = 0;
                                     frames_since_packet = 0;
                                     last_packet_at = Instant::now();
@@ -1493,6 +1497,8 @@ impl StreamingServer {
                                 );
                                 encoder_preferred = e.config().clone();
                                 encoder = e;
+                                encoder.request_keyframe();
+                                repeat_gate.refresh();
                                 encode_errs = 0;
                                 frames_since_packet = 0;
                                 last_packet_at = Instant::now();
@@ -1668,6 +1674,8 @@ impl StreamingServer {
                                     );
                                     encoder_preferred = e.config().clone();
                                     encoder = e;
+                                    encoder.request_keyframe();
+                                    repeat_gate.refresh();
                                     encode_errs = 0;
                                     frames_since_packet = 0;
                                     last_packet_at = Instant::now();
@@ -1716,6 +1724,8 @@ impl StreamingServer {
                                         used_fallback_rung = true;
                                         encoder_preferred = e.config().clone();
                                         encoder = e;
+                                        encoder.request_keyframe();
+                                        repeat_gate.refresh();
                                         encode_errs = 0;
                                         frames_since_packet = 0;
                                         last_packet_at = Instant::now();
@@ -1854,6 +1864,7 @@ impl StreamingServer {
             let transport_cancel = cancel.clone();
             let transport_fps_rx = self.fps_tx.subscribe();
             let transport_recorder = telemetry.as_ref().map(|t| t.0.clone());
+            let transport_started = Instant::now();
             let transport_span = tracing::info_span!("video_transport");
             tasks.spawn(async move {
             info!("Transport task started");
@@ -1984,6 +1995,15 @@ impl StreamingServer {
 
                                     packets_sent += 1;
                                     bytes_sent += data_len as u64;
+                                    if packets_sent == 1 {
+                                        info!(
+                                            first_frame_ms =
+                                                transport_started.elapsed().as_millis() as u64,
+                                            keyframe = packet.is_keyframe,
+                                            bytes = data_len,
+                                            "First video frame sent"
+                                        );
+                                    }
                                     transport_waited_us.fetch_add(
                                         send_started.elapsed().as_micros() as u64,
                                         Ordering::Relaxed,
