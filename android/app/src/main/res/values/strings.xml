@@ -88,6 +88,21 @@
     <string name="link_good">Good connection</string>
     <string name="link_fair">Fair connection</string>
     <string name="link_poor">Poor connection</string>
+    <string name="link_path_home">Home network</string>
+    <string name="link_path_internet">Over the internet</string>
+    <string name="link_path_relay">Over the internet via relay</string>
+    <string name="link_path_bluetooth">Over Bluetooth</string>
+    <string name="link_reason_measuring">measuring…</string>
+    <string name="link_reason_ms">%1$d ms</string>
+    <string name="link_reason_weak_signal">weak signal</string>
+    <string name="link_reason_high_delay">high delay</string>
+    <plurals name="link_frames_lost">
+        <item quantity="one">%1$d frame lost</item>
+        <item quantity="other">%1$d frames lost</item>
+    </plurals>
+    <string name="link_line_with_reason">%1$s, %2$s</string>
+    <string name="link_line_slow">Slow: %1$s</string>
+    <string name="link_measuring_line">Measuring…</string>
     <string name="settings_trackpad_speed">Trackpad speed</string>
     <string name="settings_trackpad_speed_summary">How far the cursor moves for each finger movement in trackpad mode</string>
     <string name="settings_pen_pressure">Pen pressure</string>
