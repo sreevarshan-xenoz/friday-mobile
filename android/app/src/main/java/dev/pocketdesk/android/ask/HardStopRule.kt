@@ -132,7 +132,7 @@ object HardStopRule {
         return out
     }
 
-    fun cleanLine(line: String): String? {
+    fun cleanLine(line: String, maxChars: Int = MAX_LINE_CHARS): String? {
         val noAnsi = ANSI_CSI.replace(line, "")
         val stripped = buildString(noAnsi.length) {
             for (c in noAnsi) {
@@ -145,7 +145,7 @@ object HardStopRule {
         }.trimEnd()
         if (stripped.isBlank()) return null
         val masked = maskSecrets(stripped)
-        return truncateCodePoints(masked, MAX_LINE_CHARS)
+        return truncateCodePoints(masked, maxChars)
     }
 
     private fun isBidiControl(c: Char): Boolean =

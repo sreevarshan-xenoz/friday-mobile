@@ -206,6 +206,7 @@ fun HomeScreen(
     var historyFor by remember { mutableStateOf<HostStore.Host?>(null) }
     var deckFor by remember { mutableStateOf<HostStore.Host?>(null) }
     var stateFor by remember { mutableStateOf<HostStore.Host?>(null) }
+    var fridayDidFor by remember { mutableStateOf<HostStore.Host?>(null) }
     // FRIDAY's panic switch on this computer, from the phone: confirmed first.
     var stopFor by remember { mutableStateOf<HostStore.Host?>(null) }
     var peekFor by remember { mutableStateOf<HostStore.Host?>(null) }
@@ -664,6 +665,7 @@ fun HomeScreen(
                         onHistory = { historyFor = host },
                         onDeck = { deckFor = host },
                         onState = { stateFor = host },
+                        onFridayDid = { fridayDidFor = host },
                         onStopFriday = { stopFor = host },
                         onPeek = { peekFor = host },
                         onAllowed = { allowedFor = host },
@@ -842,6 +844,14 @@ fun HomeScreen(
             controlPort = host.controlPort,
             computer = HostStore.shownName(context, host.address),
             onDismiss = { stateFor = null },
+        )
+    }
+    fridayDidFor?.let { host ->
+        FridayFeedSheet(
+            address = host.address,
+            controlPort = host.controlPort,
+            computer = HostStore.shownName(context, host.address),
+            onDismiss = { fridayDidFor = null },
         )
     }
 
@@ -1106,6 +1116,7 @@ private fun HostCard(
     onHistory: () -> Unit,
     onDeck: () -> Unit,
     onState: () -> Unit,
+    onFridayDid: () -> Unit,
     onStopFriday: () -> Unit,
     onPeek: () -> Unit,
     onAllowed: () -> Unit,
@@ -1171,6 +1182,7 @@ private fun HostCard(
                                 CardMenu.Action.SOUND -> onSound()
                                 CardMenu.Action.DECK -> onDeck()
                                 CardMenu.Action.STATE -> onState()
+                                CardMenu.Action.FRIDAY_DID -> onFridayDid()
                                 CardMenu.Action.STOP_FRIDAY -> onStopFriday()
                                 CardMenu.Action.CAMERA -> onCamera()
                                 CardMenu.Action.PHONE_SOUND -> onPhoneSound()
@@ -1337,6 +1349,7 @@ private fun cardMenuLabel(action: CardMenu.Action): Int = when (action) {
     CardMenu.Action.SOUND -> R.string.sound_button
     CardMenu.Action.DECK -> R.string.card_deck
     CardMenu.Action.STATE -> R.string.card_state
+    CardMenu.Action.FRIDAY_DID -> R.string.card_friday_did
     CardMenu.Action.STOP_FRIDAY -> R.string.card_stop_friday
     CardMenu.Action.CAMERA -> R.string.card_show_camera
     CardMenu.Action.PHONE_SOUND -> R.string.card_phone_sound

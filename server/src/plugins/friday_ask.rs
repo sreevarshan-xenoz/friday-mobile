@@ -7,9 +7,10 @@
 use dashmap::DashSet;
 use friday_mobile_core::error::Result;
 use friday_mobile_core::protocol::friday_ask::{
-    AWAY_SUMMARY, AWAY_SUMMARY_REPLY, FRIDAY_ACK, FRIDAY_ANSWER, FRIDAY_ASK, FRIDAY_PANIC,
-    answer_error_body, answer_ok_body, ask_of, away_summary_reply_body, id_of, request_text,
-    with_id,
+    AWAY_SUMMARY, AWAY_SUMMARY_REPLY, FRIDAY_ACK, FRIDAY_ANSWER, FRIDAY_ASK, FRIDAY_FEED,
+    FRIDAY_FEED_REPLY, FRIDAY_PANIC, FRIDAY_UNDO, FRIDAY_UNDO_REPLY, answer_error_body,
+    answer_ok_body, ask_of, away_summary_reply_body, feed_error_body, feed_reply_from_ctl, id_of,
+    request_text, undo_reply_body, with_id,
 };
 use friday_mobile_core::protocol::kdeconnect::{DeviceSender, NetworkPacket, Plugin};
 use std::collections::HashMap;
@@ -141,22 +142,20 @@ fn find_on_path(binary: &str) -> Option<PathBuf> {
     None
 }
 
-/// Run `friday-ctl goal --json --new-conversation <request>` (args, never a
-/// shell). A new conversation each time, so a phone ask neither sees nor
-/// joins what was asked at the desk.
-pub async fn run_goal(
+async fn run_ctl_output(
     binary: &Path,
-    request: &str,
+    args: &[&str],
+    timeout: Duration,
+    wait_env: Option<(&str, &str)>,
 ) -> std::result::Result<(Option<i32>, Vec<u8>, Vec<u8>), &'static str> {
     let mut cmd = tokio::process::Command::new(binary);
-    cmd.arg("goal")
-        .arg("--json")
-        .arg("--new-conversation")
-        .arg(request)
-        .env("FRIDAY_CTL_WAIT_SECS", "120")
+    cmd.args(args)
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::piped())
         .kill_on_drop(true);
+    if let Some((k, v)) = wait_env {
+        cmd.env(k, v);
+    }
 
     #[cfg(windows)]
     {
@@ -169,19 +168,91 @@ pub async fn run_goal(
         "failed"
     })?;
 
-    match tokio::time::timeout(TIMEOUT, child.wait_with_output()).await {
-        Ok(Ok(output)) => {
-            let code = output.status.code();
-            Ok((code, output.stdout, output.stderr))
-        }
+    match tokio::time::timeout(timeout, child.wait_with_output()).await {
+        Ok(Ok(output)) => Ok((output.status.code(), output.stdout, output.stderr)),
         Ok(Err(e)) => {
             tracing::warn!("Failed waiting for friday-ctl: {e}");
             Err("failed")
         }
-        Err(_) => {
-            // Timed out after 130 s; child killed on drop
-            Err("timed_out")
+        Err(_) => Err("timed_out"),
+    }
+}
+
+/// Run `friday-ctl goal --json --new-conversation <request>` (args, never a
+/// shell). A new conversation each time, so a phone ask neither sees nor
+/// joins what was asked at the desk.
+pub async fn run_goal(
+    binary: &Path,
+    request: &str,
+) -> std::result::Result<(Option<i32>, Vec<u8>, Vec<u8>), &'static str> {
+    run_ctl_output(
+        binary,
+        &["goal", "--json", "--new-conversation", request],
+        TIMEOUT,
+        Some(("FRIDAY_CTL_WAIT_SECS", "120")),
+    )
+    .await
+}
+
+const FEED_TIMEOUT: Duration = Duration::from_secs(10);
+const UNDO_TIMEOUT: Duration = Duration::from_secs(15);
+
+fn parse_last_json(stdout: &[u8]) -> Option<serde_json::Value> {
+    String::from_utf8_lossy(stdout)
+        .lines()
+        .rev()
+        .find_map(|l| serde_json::from_str::<serde_json::Value>(l.trim()).ok())
+}
+
+/// Run `friday-ctl undo-feed --json` and return a sanitized [`FRIDAY_FEED_REPLY`] body.
+pub async fn run_feed(binary: &Path) -> serde_json::Value {
+    match run_ctl_output(binary, &["undo-feed", "--json"], FEED_TIMEOUT, None).await {
+        Ok((Some(0), stdout, _)) => match parse_last_json(&stdout) {
+            Some(v) => feed_reply_from_ctl(&v),
+            None => feed_error_body("failed", None),
+        },
+        Ok((_, stdout, _)) => {
+            let detail = parse_last_json(&stdout)
+                .and_then(|v| v.get("error").and_then(|e| e.as_str()).map(str::to_string));
+            feed_error_body("failed", detail.as_deref())
         }
+        Err(reason) => feed_error_body(reason, None),
+    }
+}
+
+/// Run `friday-ctl undo-feed undo <id> --json` and return a [`FRIDAY_UNDO_REPLY`] body.
+pub async fn run_undo(binary: &Path, id: &str) -> serde_json::Value {
+    match run_ctl_output(
+        binary,
+        &["undo-feed", "undo", id, "--json"],
+        UNDO_TIMEOUT,
+        None,
+    )
+    .await
+    {
+        Ok((code, stdout, _)) => {
+            if let Some(v) = parse_last_json(&stdout) {
+                let ok = v
+                    .get("ok")
+                    .and_then(|b| b.as_bool())
+                    .unwrap_or(code == Some(0));
+                let msg = v.get("message").and_then(|s| s.as_str());
+                let err = v.get("error").and_then(|s| s.as_str());
+                return undo_reply_body(
+                    Some(id),
+                    ok,
+                    msg,
+                    if ok { None } else { err.or(Some("cant")) },
+                );
+            }
+            undo_reply_body(
+                Some(id),
+                code == Some(0),
+                None,
+                if code == Some(0) { None } else { Some("cant") },
+            )
+        }
+        Err(reason) => undo_reply_body(Some(id), false, None, Some(reason)),
     }
 }
 
@@ -261,6 +332,25 @@ pub async fn answer_denied(packet: &NetworkPacket, sender: &dyn DeviceSender) {
                     .with_body(answer_error_body("not_allowed", None)),
             )
             .await;
+    } else if packet.packet_type == FRIDAY_FEED {
+        let _ = sender
+            .send_packet(
+                &NetworkPacket::new(FRIDAY_FEED_REPLY)
+                    .with_body(feed_error_body("not_allowed", None)),
+            )
+            .await;
+    } else if packet.packet_type == FRIDAY_UNDO {
+        let id = id_of(&packet.body);
+        let _ = sender
+            .send_packet(
+                &NetworkPacket::new(FRIDAY_UNDO_REPLY).with_body(undo_reply_body(
+                    id.as_deref(),
+                    false,
+                    None,
+                    Some("not_allowed"),
+                )),
+            )
+            .await;
     }
 }
 
@@ -286,11 +376,23 @@ impl Plugin for FridayAskPlugin {
     }
 
     fn incoming_capabilities(&self) -> &'static [&'static str] {
-        &[FRIDAY_ASK, FRIDAY_PANIC, FRIDAY_ACK, AWAY_SUMMARY]
+        &[
+            FRIDAY_ASK,
+            FRIDAY_PANIC,
+            FRIDAY_ACK,
+            AWAY_SUMMARY,
+            FRIDAY_FEED,
+            FRIDAY_UNDO,
+        ]
     }
 
     fn outgoing_capabilities(&self) -> &'static [&'static str] {
-        &[FRIDAY_ANSWER, AWAY_SUMMARY_REPLY]
+        &[
+            FRIDAY_ANSWER,
+            AWAY_SUMMARY_REPLY,
+            FRIDAY_FEED_REPLY,
+            FRIDAY_UNDO_REPLY,
+        ]
     }
 
     async fn handle_packet(&self, packet: &NetworkPacket, sender: &dyn DeviceSender) -> Result<()> {
@@ -302,6 +404,36 @@ impl Plugin for FridayAskPlugin {
             };
             return sender
                 .send_packet(&NetworkPacket::new(FRIDAY_ANSWER).with_body(body))
+                .await;
+        }
+        if packet.packet_type == FRIDAY_FEED {
+            let body = match find_friday_ctl() {
+                Some(ctl) => run_feed(&ctl).await,
+                None => feed_error_body("not_installed", None),
+            };
+            return sender
+                .send_packet(&NetworkPacket::new(FRIDAY_FEED_REPLY).with_body(body))
+                .await;
+        }
+        if packet.packet_type == FRIDAY_UNDO {
+            let Some(id) = id_of(&packet.body) else {
+                return sender
+                    .send_packet(
+                        &NetworkPacket::new(FRIDAY_UNDO_REPLY).with_body(undo_reply_body(
+                            None,
+                            false,
+                            None,
+                            Some("empty"),
+                        )),
+                    )
+                    .await;
+            };
+            let body = match find_friday_ctl() {
+                Some(ctl) => run_undo(&ctl, &id).await,
+                None => undo_reply_body(Some(&id), false, None, Some("not_installed")),
+            };
+            return sender
+                .send_packet(&NetworkPacket::new(FRIDAY_UNDO_REPLY).with_body(body))
                 .await;
         }
         if packet.packet_type == AWAY_SUMMARY {
@@ -814,5 +946,82 @@ fi
     fn the_away_summary_needs_the_ask_friday_permission() {
         use friday_mobile_core::protocol::permissions::{Capability, capability_for};
         assert_eq!(capability_for(AWAY_SUMMARY), Some(Capability::FridayAsk));
+        assert_eq!(capability_for(FRIDAY_FEED), Some(Capability::FridayAsk));
+        assert_eq!(capability_for(FRIDAY_UNDO), Some(Capability::FridayAsk));
+    }
+
+    #[tokio::test]
+    async fn denied_and_invalid_feed_or_undo_reply_at_once() {
+        let sent = Arc::new(Mutex::new(Vec::new()));
+        let sender = MockSender {
+            device_id: "phone-feed-denied".to_string(),
+            sent: sent.clone(),
+        };
+        answer_denied(&NetworkPacket::new(FRIDAY_FEED), &sender).await;
+        answer_denied(
+            &NetworkPacket::new(FRIDAY_UNDO).with_body(serde_json::json!({"id": "e1"})),
+            &sender,
+        )
+        .await;
+        let plugin = FridayAskPlugin::new();
+        plugin
+            .handle_packet(
+                &NetworkPacket::new(FRIDAY_UNDO).with_body(serde_json::json!({"id": "bad id"})),
+                &sender,
+            )
+            .await
+            .unwrap();
+        let got = sent.lock().await;
+        assert_eq!(got.len(), 3);
+        assert_eq!(got[0].packet_type, FRIDAY_FEED_REPLY);
+        assert_eq!(got[0].body["error"], "not_allowed");
+        assert_eq!(got[1].packet_type, FRIDAY_UNDO_REPLY);
+        assert_eq!(got[1].body["ok"], false);
+        assert_eq!(got[1].body["error"], "not_allowed");
+        assert_eq!(got[2].packet_type, FRIDAY_UNDO_REPLY);
+        assert_eq!(got[2].body["ok"], false);
+        assert_eq!(got[2].body["error"], "empty");
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn fake_friday_ctl_serves_feed_and_undo() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let dir = std::env::temp_dir().join(format!("fm-feed-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let ctl = dir.join("friday-ctl");
+        std::fs::write(
+            &ctl,
+            r#"#!/bin/sh
+if [ "$1" = "undo-feed" ] && [ "$2" = "--json" ]; then
+    echo '{"entries":[{"id":"a1","what":"filesystem.write: write notes.txt","when":"14:23","ts":100,"undoable":true}]}'
+    exit 0
+elif [ "$1" = "undo-feed" ] && [ "$2" = "undo" ] && [ "$3" = "a1" ]; then
+    echo '{"id":"a1","ok":true,"message":"notes.txt is back."}'
+    exit 0
+else
+    echo '{"id":"'"$3"'","ok":false,"error":"changed"}'
+    exit 1
+fi
+"#,
+        )
+        .unwrap();
+        std::fs::set_permissions(&ctl, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+        let feed = run_feed(&ctl).await;
+        assert_eq!(feed["entries"][0]["id"], "a1");
+        assert_eq!(feed["entries"][0]["undoable"], true);
+
+        let ok = run_undo(&ctl, "a1").await;
+        assert_eq!(ok["ok"], true);
+        assert_eq!(ok["message"], "notes.txt is back.");
+
+        let cant = run_undo(&ctl, "missing").await;
+        assert_eq!(cant["ok"], false);
+        assert_eq!(cant["error"], "changed");
+
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

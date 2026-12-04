@@ -53,7 +53,11 @@ Each packet is one line of JSON on the control channel (`docs/protocol-spec.md`)
 | `kdeconnect.pocketdesk.friday_ack` | yes |  | FridayAsk | friday_ask |
 | `kdeconnect.pocketdesk.friday_answer` |  | yes |  | friday_ask |
 | `kdeconnect.pocketdesk.friday_ask` | yes |  | FridayAsk | friday_ask |
+| `kdeconnect.pocketdesk.friday_feed` | yes |  | FridayAsk | friday_ask |
+| `kdeconnect.pocketdesk.friday_feed_reply` |  | yes |  | friday_ask |
 | `kdeconnect.pocketdesk.friday_panic` | yes |  | FridayAsk | friday_ask |
+| `kdeconnect.pocketdesk.friday_undo` | yes |  | FridayAsk | friday_ask |
+| `kdeconnect.pocketdesk.friday_undo_reply` |  | yes |  | friday_ask |
 | `kdeconnect.pocketdesk.hyprland.event` |  | yes |  | server |
 | `kdeconnect.pocketdesk.hyprland.state` |  | yes |  | server |
 | `kdeconnect.pocketdesk.in_use` | yes |  | Notifications | in_use |

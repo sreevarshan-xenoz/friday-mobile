@@ -1421,4 +1421,14 @@
         <item quantity="one">%1$d approval missed</item>
         <item quantity="other">%1$d approvals missed</item>
     </plurals>
+    <string name="card_friday_did">What FRIDAY did</string>
+    <string name="friday_feed_title">What FRIDAY did on %1$s</string>
+    <string name="friday_feed_loading">Asking %1$s…</string>
+    <string name="friday_feed_off">This feed is turned off on %1$s.</string>
+    <string name="friday_feed_empty">Nothing FRIDAY did on its own lately.</string>
+    <string name="friday_feed_timed_out">%1$s did not answer in time.</string>
+    <string name="friday_feed_undo">Undo</string>
+    <string name="friday_feed_undoing">Undoing…</string>
+    <string name="friday_feed_undone">Undone.</string>
+    <string name="friday_feed_cant_undo">Could not undo: %1$s</string>
 </resources>

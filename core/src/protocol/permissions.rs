@@ -242,6 +242,9 @@ pub fn capability_for(packet_type: &str) -> Option<Capability> {
         crate::protocol::friday_ask::FRIDAY_ACK => Capability::FridayAsk,
         // What waited while the phone was away: counts only.
         crate::protocol::friday_ask::AWAY_SUMMARY => Capability::FridayAsk,
+        // Latest autonomous actions feed and file undo from the phone.
+        crate::protocol::friday_ask::FRIDAY_FEED
+        | crate::protocol::friday_ask::FRIDAY_UNDO => Capability::FridayAsk,
         _ => return None,
     })
 }
