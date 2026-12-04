@@ -1067,6 +1067,9 @@
     <string name="ask_friday_copy">Copiar</string>
     <string name="ask_friday_copied">Copiado al portapapeles</string>
     <string name="ask_friday_close">Cerrar</string>
+    <string name="ask_share_confirm_title">¿Preguntar a FRIDAY sobre esto?</string>
+    <string name="ask_share_confirm_message">En %1$s: %2$s</string>
+    <string name="ask_share_text_only">Preguntar a FRIDAY solo acepta texto o enlaces.</string>
     <string name="ask_chat_close">Cerrar</string>
     <string name="ask_chat_on">en %1$s</string>
     <string name="ask_chat_empty">Pregúntale lo que quieras a FRIDAY. Responde desde %1$s.</string>

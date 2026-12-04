@@ -30,20 +30,26 @@ object AskAnswerNotification {
                 .putExtra(AskCopyReceiver.EXTRA_NOTIFICATION_ID, id),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        fun newBuilder(): Notification.Builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             Notification.Builder(ctx, CHANNEL)
         } else {
             @Suppress("DEPRECATION")
             Notification.Builder(ctx)
         }
+        val hidden = newBuilder()
+            .setSmallIcon(R.drawable.ic_stat_pocketdesk)
+            .setContentTitle(ctx.getString(R.string.ask_friday_response_title))
+            .build()
         manager.notify(
             id,
-            builder
+            newBuilder()
                 .setSmallIcon(R.drawable.ic_stat_pocketdesk)
                 .setContentTitle(ctx.getString(R.string.ask_friday_response_title))
                 .setContentText(answer)
                 .setStyle(Notification.BigTextStyle().bigText(answer))
                 .addAction(Notification.Action.Builder(null, ctx.getString(R.string.ask_friday_copy), copy).build())
+                .setVisibility(Notification.VISIBILITY_PRIVATE)
+                .setPublicVersion(hidden)
                 .setAutoCancel(true)
                 .build(),
         )

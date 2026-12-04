@@ -28,6 +28,8 @@ import dev.pocketdesk.android.shortcuts.Shortcuts
  * (BF4), it is added to the computer's notes file.
  */
 class ShareActivity : ComponentActivity() {
+    private var askDialog: android.app.AlertDialog? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // A window that shows nothing and lets every touch through while a
@@ -37,6 +39,11 @@ class ShareActivity : ComponentActivity() {
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)
         RustCore.start(this)
         handle(intent)
+    }
+
+    override fun onDestroy() {
+        dismissAskDialog()
+        super.onDestroy()
     }
 
     // A share made while this screen is still closing arrives here, not as
@@ -84,9 +91,19 @@ class ShareActivity : ComponentActivity() {
             if (intent.type == "text/plain") intent.getStringExtra(Intent.EXTRA_TEXT) else null
         if (intent.component?.className == AskShare.ALIAS) {
             window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)
-            val shareText = intent.getStringExtra(Intent.EXTRA_TEXT)
-                ?: intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
-            return if (shareText.isNullOrBlank()) done(getString(R.string.share_nothing)) else askFriday(host, shareText)
+            val hasStream = uris.isNotEmpty() || intent.hasExtra(Intent.EXTRA_STREAM)
+            val extracted = dev.pocketdesk.android.ask.AskShareRule.extract(
+                action = intent.action,
+                mimeType = intent.type,
+                hasStream = hasStream,
+                text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT) ?: intent.getStringExtra(Intent.EXTRA_TEXT),
+                subject = intent.getCharSequenceExtra(Intent.EXTRA_SUBJECT) ?: intent.getStringExtra(Intent.EXTRA_SUBJECT),
+            )
+            return when (extracted) {
+                is dev.pocketdesk.android.ask.AskShareRule.Extracted.Text -> confirmAskFriday(host, extracted.text)
+                dev.pocketdesk.android.ask.AskShareRule.Extracted.Unsupported -> done(getString(R.string.ask_share_text_only))
+                dev.pocketdesk.android.ask.AskShareRule.Extracted.Empty -> done(getString(R.string.share_nothing))
+            }
         }
         if (intent.component?.className == NoteShare.ALIAS) {
             // Styled text too (BF4 review): it is no String extra.
@@ -185,13 +202,49 @@ class ShareActivity : ComponentActivity() {
         }.start()
     }
 
-    /** The share sheet's "Ask FRIDAY": the chat opens with [text] held above its box. */
+    private fun dismissAskDialog() {
+        askDialog?.setOnDismissListener(null)
+        askDialog?.dismiss()
+        askDialog = null
+    }
+
+    /** Confirm once before sending shared text to FRIDAY on [host]. */
+    private fun confirmAskFriday(host: HostStore.Host, text: String) {
+        dismissAskDialog()
+        val night = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+            android.content.res.Configuration.UI_MODE_NIGHT_YES
+        val theme = if (night) {
+            android.R.style.Theme_DeviceDefault_Dialog_Alert
+        } else {
+            android.R.style.Theme_DeviceDefault_Light_Dialog_Alert
+        }
+        val computer = HostStore.shownName(this, host.address)
+        val preview = dev.pocketdesk.android.ask.AskShareRule.preview(text)
+        var confirmed = false
+        askDialog = android.app.AlertDialog.Builder(this, theme)
+            .setTitle(R.string.ask_share_confirm_title)
+            .setMessage(getString(R.string.ask_share_confirm_message, computer, preview))
+            .setPositiveButton(R.string.ask_friday_action) { _, _ ->
+                confirmed = true
+                askFriday(host, text)
+            }
+            .setNegativeButton(R.string.cancel) { _, _ -> finish() }
+            .setOnCancelListener { finish() }
+            .setOnDismissListener {
+                askDialog = null
+                if (!confirmed && !isFinishing) finish()
+            }
+            .show()
+    }
+
+    /** The share sheet's "Ask FRIDAY": sends [text] in the Ask FRIDAY chat after confirmation. */
     private fun askFriday(host: HostStore.Host, text: String) {
         startActivity(
             Intent(this, dev.pocketdesk.android.ask.AskFridayActivity::class.java)
                 .putExtra(dev.pocketdesk.android.ask.AskFridayActivity.EXTRA_ADDRESS, host.address)
                 .putExtra(dev.pocketdesk.android.ask.AskFridayActivity.EXTRA_PORT, host.controlPort)
-                .putExtra(dev.pocketdesk.android.ask.AskFridayActivity.EXTRA_TEXT, text),
+                .putExtra(dev.pocketdesk.android.ask.AskFridayActivity.EXTRA_TEXT, text)
+                .putExtra(dev.pocketdesk.android.ask.AskFridayActivity.EXTRA_SEND, true),
         )
         finish()
     }
