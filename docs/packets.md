@@ -119,6 +119,8 @@ Each packet is one line of JSON on the control channel (`docs/protocol-spec.md`)
 | `kdeconnect.pocketdesk.wake_helper_duty` |  | yes |  | server |
 | `kdeconnect.pocketdesk.wake_helper_info` |  | yes |  | server |
 | `kdeconnect.pocketdesk.wake_info` |  | yes |  | server |
+| `kdeconnect.pocketdesk.walk_away` | yes |  | FridayAsk | friday_ask |
+| `kdeconnect.pocketdesk.walk_away_reply` |  | yes |  | friday_ask |
 | `kdeconnect.pocketdesk.wan_key` | yes |  | none (any paired phone) | pair |
 | `kdeconnect.pocketdesk.windows` | yes | yes | none (any paired phone) | windows |
 | `kdeconnect.pocketdesk.wol` | yes | yes | Power | wake_relay |

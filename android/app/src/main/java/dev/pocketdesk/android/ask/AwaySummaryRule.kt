@@ -11,19 +11,21 @@ object AwaySummaryRule {
     /** Apart this long (15 minutes) before a summary is asked for. */
     const val AWAY_MS = 15 * 60_000L
 
-    enum class Kind { ANSWERS, ALERTS, ASKS, APPROVALS }
+    enum class Kind { ANSWERS, ALERTS, ASKS, APPROVALS, ACTIONS }
 
     data class Counts(
         val answersReady: Int,
         val alertsMissed: Int,
         val asksWaiting: Int,
         val approvalsMissed: Int,
+        val actionsDone: Int = 0,
     ) {
         fun of(kind: Kind): Int = when (kind) {
             Kind.ANSWERS -> answersReady
             Kind.ALERTS -> alertsMissed
             Kind.ASKS -> asksWaiting
             Kind.APPROVALS -> approvalsMissed
+            Kind.ACTIONS -> actionsDone
         }
 
         fun isEmpty(): Boolean = Kind.entries.all { of(it) == 0 }
@@ -40,11 +42,14 @@ object AwaySummaryRule {
     /** The computer's reply body as counts; a missing or negative count is 0, a body with no counts is null. */
     fun parse(json: String): Counts? = runCatching {
         val obj = JSONObject(json)
-        val keys = listOf("answers_ready", "alerts_missed", "asks_waiting", "approvals_missed")
+        val keys = listOf("answers_ready", "alerts_missed", "asks_waiting", "approvals_missed", "actions_done")
         if (keys.none { obj.has(it) }) return null
         fun n(key: String) = obj.optInt(key, 0).coerceAtLeast(0)
-        Counts(n(keys[0]), n(keys[1]), n(keys[2]), n(keys[3]))
+        Counts(n(keys[0]), n(keys[1]), n(keys[2]), n(keys[3]), n(keys[4]))
     }.getOrNull()
+
+    /** Whether tapping the arrive card should open the "What FRIDAY did" sheet. */
+    fun opensFeed(counts: Counts): Boolean = counts.actionsDone > 0
 
     /**
      * The one line, "[lead] a, b": the non-zero counts in a fixed order, each

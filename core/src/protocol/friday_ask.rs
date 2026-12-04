@@ -31,8 +31,17 @@ pub const FRIDAY_ACK: &str = "kdeconnect.pocketdesk.friday_ack";
 pub const AWAY_SUMMARY: &str = "kdeconnect.pocketdesk.away_summary";
 
 /// Computer → phone: `{answers_ready, alerts_missed, asks_waiting,
-/// approvals_missed}`, counts only.
+/// approvals_missed, actions_done?}`, counts only.
 pub const AWAY_SUMMARY_REPLY: &str = "kdeconnect.pocketdesk.away_summary_reply";
+
+/// Phone → computer: `{}` — ask how many agent runs are going right now and
+/// whether the screen is locked, remembered by the phone for a walk-away card.
+/// Answered with [`WALK_AWAY_REPLY`]. Under the Ask FRIDAY permission.
+pub const WALK_AWAY: &str = "kdeconnect.pocketdesk.walk_away";
+
+/// Computer → phone: `{agents_running, screen_locked?}` or `{off: true}` or
+/// `{error, detail?}`, counts and booleans only.
+pub const WALK_AWAY_REPLY: &str = "kdeconnect.pocketdesk.walk_away_reply";
 
 /// Phone → computer: `{}` — ask for the latest things FRIDAY did on its own
 /// (up to 10 entries, secrets masked, 120 chars per line). Answered with
@@ -174,6 +183,35 @@ pub fn away_summary_reply_body(
         "asks_waiting": asks_waiting,
         "approvals_missed": approvals_missed,
     })
+}
+
+/// Attach `actions_done` to an [`AWAY_SUMMARY_REPLY`] body (ignored by older phones).
+pub fn with_actions_done(mut body: serde_json::Value, actions_done: usize) -> serde_json::Value {
+    if let Some(map) = body.as_object_mut() {
+        map.insert("actions_done".to_string(), serde_json::json!(actions_done));
+    }
+    body
+}
+
+/// The packet body for [`WALK_AWAY_REPLY`] (counts and booleans only).
+pub fn walk_away_reply_body(
+    agents_running: usize,
+    screen_locked: Option<bool>,
+) -> serde_json::Value {
+    let mut map = serde_json::Map::new();
+    map.insert(
+        "agents_running".to_string(),
+        serde_json::json!(agents_running),
+    );
+    if let Some(locked) = screen_locked {
+        map.insert("screen_locked".to_string(), serde_json::Value::Bool(locked));
+    }
+    serde_json::Value::Object(map)
+}
+
+/// The packet body for [`WALK_AWAY_REPLY`] when the feature is off or not installed.
+pub fn walk_away_off_body() -> serde_json::Value {
+    serde_json::json!({ "off": true })
 }
 
 /// The most characters a request id keeps.
@@ -515,6 +553,33 @@ mod tests {
             body,
             json!({"answers_ready": 2, "alerts_missed": 0, "asks_waiting": 1, "approvals_missed": 0})
         );
+        assert_eq!(
+            with_actions_done(body, 3),
+            json!({
+                "answers_ready": 2,
+                "alerts_missed": 0,
+                "asks_waiting": 1,
+                "approvals_missed": 0,
+                "actions_done": 3,
+            })
+        );
+    }
+
+    #[test]
+    fn walk_away_reply_is_counts_and_optional_lock_only() {
+        assert_eq!(
+            walk_away_reply_body(2, None),
+            json!({ "agents_running": 2 })
+        );
+        assert_eq!(
+            walk_away_reply_body(1, Some(true)),
+            json!({ "agents_running": 1, "screen_locked": true })
+        );
+        assert_eq!(
+            walk_away_reply_body(0, Some(false)),
+            json!({ "agents_running": 0, "screen_locked": false })
+        );
+        assert_eq!(walk_away_off_body(), json!({ "off": true }));
     }
 
     #[test]

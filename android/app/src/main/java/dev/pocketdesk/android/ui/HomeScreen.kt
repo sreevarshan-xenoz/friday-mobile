@@ -570,7 +570,29 @@ fun HomeScreen(
                 // One quiet card when the phone was away 15 minutes or more.
                 dev.pocketdesk.android.ask.AwaySummary.card.value?.let { counts ->
                     item(key = "#away") {
-                        AwayCard(counts) { dev.pocketdesk.android.ask.AwaySummary.dismiss(context) }
+                        val feedHost = if (dev.pocketdesk.android.ask.AwaySummaryRule.opensFeed(counts)) {
+                            PetRule.targetHost(
+                                hosts,
+                                dev.pocketdesk.android.ask.AwaySummary.cardPeer.value ?: RustCore.controlPeer(),
+                            )
+                        } else {
+                            null
+                        }
+                        AwayCard(
+                            counts = counts,
+                            onOpenFeed = feedHost?.let { host -> { fridayDidFor = host } },
+                            onDismiss = { dev.pocketdesk.android.ask.AwaySummary.dismiss(context) },
+                        )
+                    }
+                }
+                // One quiet card when the link dropped for 60 s with agents still running.
+                dev.pocketdesk.android.ask.WalkAway.card.value?.let { walkAway ->
+                    item(key = "#walkaway") {
+                        WalkAwayCard(
+                            computer = HostStore.shownName(context, walkAway.address),
+                            report = walkAway.report,
+                            onDismiss = { dev.pocketdesk.android.ask.WalkAway.dismiss() },
+                        )
                     }
                 }
                 if (PetRule.shouldShow(petHost != null, petLook)) {
@@ -1043,9 +1065,40 @@ private fun RenameDialog(
 
 /** What waited while the phone was away: counts only, one line, dismissable. */
 @Composable
-private fun AwayCard(counts: dev.pocketdesk.android.ask.AwaySummaryRule.Counts, onDismiss: () -> Unit) {
+private fun AwayCard(
+    counts: dev.pocketdesk.android.ask.AwaySummaryRule.Counts,
+    onOpenFeed: (() -> Unit)?,
+    onDismiss: () -> Unit,
+) {
     val context = LocalContext.current
     val text = dev.pocketdesk.android.ask.AwaySummary.text(context, counts) ?: return
+    val content: @Composable () -> Unit = {
+        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+            Text(text, style = MaterialTheme.typography.bodyMedium)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (onOpenFeed != null) {
+                    TextButton(onClick = onOpenFeed) { Text(stringResource(R.string.card_friday_did)) }
+                }
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.away_dismiss)) }
+            }
+        }
+    }
+    if (onOpenFeed != null) {
+        Card(onClick = onOpenFeed, modifier = Modifier.fillMaxWidth()) { content() }
+    } else {
+        Card(modifier = Modifier.fillMaxWidth()) { content() }
+    }
+}
+
+/** What was still running on the computer when the link dropped for 60 s: dismissable. */
+@Composable
+private fun WalkAwayCard(
+    computer: String,
+    report: dev.pocketdesk.android.ask.WalkAwayRule.Report,
+    onDismiss: () -> Unit,
+) {
+    val context = LocalContext.current
+    val text = dev.pocketdesk.android.ask.WalkAway.text(context, computer, report) ?: return
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
             Text(text, style = MaterialTheme.typography.bodyMedium)

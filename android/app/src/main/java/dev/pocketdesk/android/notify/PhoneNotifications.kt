@@ -1069,6 +1069,8 @@ class PhoneNotificationListener : NotificationListenerService() {
         dev.pocketdesk.android.ask.Asks.take(this, own)
         // After 15 minutes or more apart: what waits on the computer.
         dev.pocketdesk.android.ask.AwaySummary.tick(this, own)
+        // Walk-away card: remember agent count while linked; show once 60s after drop.
+        dev.pocketdesk.android.ask.WalkAway.tick(this, own)
         // Item 9: the watch's Bluetooth service, while Watch controls is on.
         dev.pocketdesk.android.watch.WatchLinkServer.sync(this)
         // BF1: alerts from `pocketdesk done`, shown with no session open.

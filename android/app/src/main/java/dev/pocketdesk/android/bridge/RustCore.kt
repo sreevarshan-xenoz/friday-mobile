@@ -227,6 +227,7 @@ object RustCore {
     private external fun nativeSendNote(address: String, port: Int, text: String): String
     private external fun nativeSendAsk(address: String, port: Int, text: String, question: String, id: String): String
     private external fun nativeSendAwaySummary(address: String, port: Int, sinceUnix: Long): String
+    private external fun nativeSendWalkAway(address: String, port: Int): String
     private external fun nativeSendAskAck(address: String, port: Int, id: String): String
     private external fun nativeAskKnowsIds(address: String, port: Int): Boolean
     private external fun nativeSendPanic(address: String, port: Int): String
@@ -1288,6 +1289,10 @@ object RustCore {
     /** Ask the computer what waits since [sinceUnix] (seconds): its reply body, counts only. */
     fun sendAwaySummary(address: String, port: Int, sinceUnix: Long): Result<String> =
         envelope(nativeSendAwaySummary(address, port, sinceUnix))
+
+    /** Ask the computer how many agent runs are going right now (and screen lock state if known). */
+    fun sendWalkAway(address: String, port: Int): Result<String> =
+        envelope(nativeSendWalkAway(address, port))
 
     /** Tell the computer the answer to request [id] is stored here, so it can forget it. */
     fun sendAskAck(address: String, port: Int, id: String): Result<Unit> =

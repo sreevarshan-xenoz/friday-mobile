@@ -1990,6 +1990,19 @@ pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeSendAwa
     to_jstring(&mut env, json)
 }
 
+/// Ask how many agent runs are going right now (and screen lock state if known).
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeSendWalkAway(
+    mut env: JNIEnv<'_>,
+    _class: JClass<'_>,
+    address: JString<'_>,
+    port: jint,
+) -> jstring {
+    let address = jstring_to_string(&mut env, &address);
+    let json = envelope(RUNTIME.block_on(friday_ask::send_walk_away(address, port as u16)));
+    to_jstring(&mut env, json)
+}
+
 /// Whether this computer has echoed a request id since the app started: `true` or `false`.
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeAskKnowsIds(
