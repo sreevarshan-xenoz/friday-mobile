@@ -1379,4 +1379,31 @@
     <string name="kept_refused">El equipo no guarda carpetas de este teléfono: revisa sus ajustes</string>
     <string name="kept_held_many">Borrados retenidos: casi todos los archivos han desaparecido a la vez, parece una tarjeta ausente</string>
     <string name="kept_held_part">Borrados retenidos: no se pudo leer parte de la carpeta</string>
+    <string name="away_card_title">Mientras estabas fuera</string>
+    <string name="away_text">Mientras estabas fuera: %1$s</string>
+    <string name="away_dismiss">Descartar</string>
+    <string name="channel_away">Mientras estabas fuera</string>
+    <string name="channel_away_desc">Un breve resumen al reconectar tras un tiempo separados.</string>
+    <string name="settings_away_summary">Resumen de lo ocurrido mientras estabas fuera</string>
+    <string name="settings_away_summary_summary">Tras 15 minutos o más lejos del equipo, una tarjeta discreta y una notificación privada cuentan lo que espera: respuestas, preguntas, avisos. Desactivado: no se pide nada al equipo</string>
+    <plurals name="away_answers">
+        <item quantity="one">%1$d respuesta lista</item>
+        <item quantity="many">%1$d respuestas listas</item>
+        <item quantity="other">%1$d respuestas listas</item>
+    </plurals>
+    <plurals name="away_alerts">
+        <item quantity="one">%1$d aviso perdido</item>
+        <item quantity="many">%1$d avisos perdidos</item>
+        <item quantity="other">%1$d avisos perdidos</item>
+    </plurals>
+    <plurals name="away_asks">
+        <item quantity="one">%1$d pregunta te espera</item>
+        <item quantity="many">%1$d preguntas te esperan</item>
+        <item quantity="other">%1$d preguntas te esperan</item>
+    </plurals>
+    <plurals name="away_approvals">
+        <item quantity="one">%1$d aprobación perdida</item>
+        <item quantity="many">%1$d aprobaciones perdidas</item>
+        <item quantity="other">%1$d aprobaciones perdidas</item>
+    </plurals>
 </resources>

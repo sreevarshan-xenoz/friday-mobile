@@ -26,12 +26,15 @@ import java.util.concurrent.atomic.AtomicBoolean
  * Uses SharedPreferences (`pocketdesk-ask-outbox`) so waiting questions survive
  * process restarts and nothing is stored past the 10-minute expiry. Sends
  * oldest first on reconnect, recording each id as sent before sending over the
- * wire because `kdeconnect.pocketdesk.friday_ask` carries no request id.
+ * wire. The id also goes in the ask: a computer that echoes it keeps the answer
+ * until acknowledged and replays it, so a lost reply is retried instead of
+ * dropped. A computer that never echoed an id keeps the old rule (never twice).
  */
 object AskOutbox {
     private const val TAG = "AskOutbox"
     private const val PREFS = "pocketdesk-ask-outbox"
     private const val KEY_STATE = "state"
+    private const val KEY_ID_HOSTS = "id_hosts"
     private const val RETRY_COOLDOWN_MS = 60_000L
 
     sealed interface Event {
@@ -327,12 +330,17 @@ object AskOutbox {
             if (!ready) continue
 
             val result = try {
-                RustCore.sendAsk(next.address, next.port, next.text, next.question)
+                RustCore.sendAsk(next.address, next.port, next.text, next.question, next.id)
             } catch (t: Throwable) {
                 Result.failure(t)
             }
 
             val outcome = AskOutboxRule.classifyError(result.exceptionOrNull()?.message)
+            val hostKey = "${next.address}:${next.port}"
+            if (outcome == AskOutboxRule.SendOutcome.ANSWERED && RustCore.askKnowsIds(next.address, next.port)) {
+                rememberIdHost(app, hostKey)
+            }
+            val idAware = idHostKnown(app, hostKey)
             val finish: AskOutboxRule.FinishResult
             synchronized(stateLock) {
                 activeInFlightId = null
@@ -341,6 +349,7 @@ object AskOutbox {
                     next.id,
                     outcome,
                     System.currentTimeMillis(),
+                    idAware,
                 )
                 writeLocked(app, finish.state, commit = true)
             }
@@ -353,14 +362,22 @@ object AskOutbox {
                 AskOutboxRule.SendOutcome.ANSWERED -> {
                     Log.i(TAG, "sent queued question ${next.id}")
                     if (stillOwned) deliverAnswer(app, next, result.getOrThrow())
+                    // Stored (shown or in a notification): the computer can forget it.
+                    RustCore.sendAskAck(next.address, next.port, next.id)
                 }
                 AskOutboxRule.SendOutcome.UNREACHABLE -> {
                     lastUnreachableMs = SystemClock.elapsedRealtime()
                     break
                 }
-                AskOutboxRule.SendOutcome.EXPLICIT_FAILURE,
-                AskOutboxRule.SendOutcome.AMBIGUOUS_FAILURE,
-                -> {
+                AskOutboxRule.SendOutcome.AMBIGUOUS_FAILURE -> if (idAware) {
+                    Log.i(TAG, "queued question ${next.id}: no reply, will retry")
+                    lastUnreachableMs = SystemClock.elapsedRealtime()
+                    break
+                } else {
+                    Log.i(TAG, "queued question ${next.id} failed: $outcome")
+                    if (stillOwned) deliverFailure(app, next, result.exceptionOrNull()?.message)
+                }
+                AskOutboxRule.SendOutcome.EXPLICIT_FAILURE -> {
                     Log.i(TAG, "queued question ${next.id} failed: $outcome")
                     if (stillOwned) deliverFailure(app, next, result.exceptionOrNull()?.message)
                 }
@@ -435,6 +452,15 @@ object AskOutbox {
                 entry.id,
             )
         }
+    }
+
+    private fun idHostKnown(ctx: Context, hostKey: String): Boolean =
+        prefs(ctx).getStringSet(KEY_ID_HOSTS, emptySet())?.contains(hostKey) == true
+
+    private fun rememberIdHost(ctx: Context, hostKey: String) {
+        if (idHostKnown(ctx, hostKey)) return
+        val all = prefs(ctx).getStringSet(KEY_ID_HOSTS, emptySet()).orEmpty() + hostKey
+        prefs(ctx).edit { putStringSet(KEY_ID_HOSTS, all) }
     }
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)

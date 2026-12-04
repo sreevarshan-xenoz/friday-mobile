@@ -1367,4 +1367,27 @@
     <string name="kept_refused">இந்த தொலைபேசிக்கான கோப்புறைகளை கணினி வைக்கவில்லை: அதன் அமைப்புகளைப் பார்க்கவும்</string>
     <string name="kept_held_many">நீக்கங்கள் நிறுத்தப்பட்டன: பெரும்பாலான கோப்புகள் ஒரே நேரத்தில் காணவில்லை, அட்டை இல்லாதது போல் தெரிகிறது</string>
     <string name="kept_held_part">நீக்கங்கள் நிறுத்தப்பட்டன: கோப்புறையின் ஒரு பகுதியைப் படிக்க முடியவில்லை</string>
+    <string name="away_card_title">நீங்கள் இல்லாதபோது</string>
+    <string name="away_text">நீங்கள் இல்லாதபோது: %1$s</string>
+    <string name="away_dismiss">மூடு</string>
+    <string name="channel_away">நீங்கள் இல்லாதபோது</string>
+    <string name="channel_away_desc">சிறிது நேரம் பிரிந்திருந்து மீண்டும் இணையும்போது ஒரு சிறு சுருக்கம்.</string>
+    <string name="settings_away_summary">நீங்கள் இல்லாதபோது சுருக்கம்</string>
+    <string name="settings_away_summary_summary">கணினியிலிருந்து 15 நிமிடம் அல்லது அதற்கு மேல் விலகியிருந்தால், காத்திருப்பவற்றை (பதில்கள், கேள்விகள், எச்சரிக்கைகள்) ஒரு அமைதியான அட்டையும் தனிப்பட்ட அறிவிப்பும் எண்ணிக்கையாகச் சொல்லும். அணைத்தால்: கணினியிடம் எதுவும் கேட்கப்படாது</string>
+    <plurals name="away_answers">
+        <item quantity="one">%1$d பதில் தயார்</item>
+        <item quantity="other">%1$d பதில்கள் தயார்</item>
+    </plurals>
+    <plurals name="away_alerts">
+        <item quantity="one">%1$d எச்சரிக்கை தவறியது</item>
+        <item quantity="other">%1$d எச்சரிக்கைகள் தவறின</item>
+    </plurals>
+    <plurals name="away_asks">
+        <item quantity="one">%1$d கேள்விக்கு உங்கள் பதில் தேவை</item>
+        <item quantity="other">%1$d கேள்விகளுக்கு உங்கள் பதில் தேவை</item>
+    </plurals>
+    <plurals name="away_approvals">
+        <item quantity="one">%1$d ஒப்புதல் தவறியது</item>
+        <item quantity="other">%1$d ஒப்புதல்கள் தவறின</item>
+    </plurals>
 </resources>

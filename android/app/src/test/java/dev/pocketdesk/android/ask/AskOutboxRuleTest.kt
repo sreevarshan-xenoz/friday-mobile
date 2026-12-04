@@ -209,4 +209,27 @@ class AskOutboxRuleTest {
         assertNotNull(AskOutboxRule.createEntry("id", "192.0.2.10", 1716, null, "hi", null, "hi", 1L))
         assertNull(AskOutboxRule.createEntry("", "192.0.2.10", 1716, null, "hi", null, "hi", 1L))
     }
+
+    @Test
+    fun `a lost reply is retried only when the computer replays by request id`() {
+        val e = entry("req-1", 1_000L)
+        var state = (AskOutboxRule.enqueue(AskOutboxRule.State(), e, 1_000L) as AskOutboxRule.EnqueueResult.Queued).state
+        state = AskOutboxRule.markSent(state, e.id, 1_100L)
+
+        val old = AskOutboxRule.finishSent(state, e.id, AskOutboxRule.SendOutcome.AMBIGUOUS_FAILURE, 1_200L)
+        assertTrue(old.state.queue.isEmpty())
+        assertEquals(listOf(e.id), old.state.sent.map { it.id })
+
+        val aware = AskOutboxRule.finishSent(state, e.id, AskOutboxRule.SendOutcome.AMBIGUOUS_FAILURE, 1_200L, idAware = true)
+        assertEquals(listOf(e.id), aware.state.queue.map { it.id })
+        assertTrue(aware.state.sent.isEmpty())
+        assertNull(aware.removedEntry)
+        assertEquals(e.id, AskOutboxRule.nextToSend(aware.state, 1_300L).next?.id)
+        // It still expires at 10 minutes.
+        assertEquals(listOf(e.id), AskOutboxRule.prune(aware.state, 1_000L + AskOutboxRule.EXPIRY_MS).expired.map { it.id })
+
+        // An explicit failure is never retried, id or not.
+        val explicit = AskOutboxRule.finishSent(state, e.id, AskOutboxRule.SendOutcome.EXPLICIT_FAILURE, 1_200L, idAware = true)
+        assertTrue(explicit.state.queue.isEmpty())
+    }
 }

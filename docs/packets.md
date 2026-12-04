@@ -27,6 +27,8 @@ Each packet is one line of JSON on the control channel (`docs/protocol-spec.md`)
 | `kdeconnect.pocketdesk.ask` |  | yes |  | ask |
 | `kdeconnect.pocketdesk.ask_answer` | yes |  | Ask | ask |
 | `kdeconnect.pocketdesk.audio` | yes | yes | Audio | audio_control |
+| `kdeconnect.pocketdesk.away_summary` | yes |  | FridayAsk | friday_ask |
+| `kdeconnect.pocketdesk.away_summary_reply` |  | yes |  | friday_ask |
 | `kdeconnect.pocketdesk.both_ways` | yes |  | none (any paired phone) | pair |
 | `kdeconnect.pocketdesk.clipboard_image` | yes |  | Clipboard | clipboard |
 | `kdeconnect.pocketdesk.clipboard_image_fetch` | yes |  | Clipboard | clipboard |
@@ -48,6 +50,7 @@ Each packet is one line of JSON on the control channel (`docs/protocol-spec.md`)
 | `kdeconnect.pocketdesk.file_offer_declined` | yes |  | Files | share |
 | `kdeconnect.pocketdesk.folder_fetch` | yes |  | Browse | share |
 | `kdeconnect.pocketdesk.folder_fetch_reply` |  | yes |  | share |
+| `kdeconnect.pocketdesk.friday_ack` | yes |  | FridayAsk | friday_ask |
 | `kdeconnect.pocketdesk.friday_answer` |  | yes |  | friday_ask |
 | `kdeconnect.pocketdesk.friday_ask` | yes |  | FridayAsk | friday_ask |
 | `kdeconnect.pocketdesk.friday_panic` | yes |  | FridayAsk | friday_ask |

@@ -1398,4 +1398,27 @@
     <string name="kept_refused">The computer does not keep folders for this phone: check its Settings</string>
     <string name="kept_held_many">Deletions held: most files are gone at once, which looks like a missing card</string>
     <string name="kept_held_part">Deletions held: part of the folder could not be read</string>
+    <string name="away_card_title">While you were away</string>
+    <string name="away_text">While you were away: %1$s</string>
+    <string name="away_dismiss">Dismiss</string>
+    <string name="channel_away">While you were away</string>
+    <string name="channel_away_desc">A short summary when you reconnect after a while apart.</string>
+    <string name="settings_away_summary">While-you-were-away summary</string>
+    <string name="settings_away_summary_summary">After 15 minutes or more apart from your computer, a quiet card and a private notification count what waits: answers, questions, alerts. Off: nothing is asked of the computer</string>
+    <plurals name="away_answers">
+        <item quantity="one">%1$d answer ready</item>
+        <item quantity="other">%1$d answers ready</item>
+    </plurals>
+    <plurals name="away_alerts">
+        <item quantity="one">%1$d alert missed</item>
+        <item quantity="other">%1$d alerts missed</item>
+    </plurals>
+    <plurals name="away_asks">
+        <item quantity="one">%1$d question needs you</item>
+        <item quantity="other">%1$d questions need you</item>
+    </plurals>
+    <plurals name="away_approvals">
+        <item quantity="one">%1$d approval missed</item>
+        <item quantity="other">%1$d approvals missed</item>
+    </plurals>
 </resources>

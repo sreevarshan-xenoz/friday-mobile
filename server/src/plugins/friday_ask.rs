@@ -7,19 +7,87 @@
 use dashmap::DashSet;
 use friday_mobile_core::error::Result;
 use friday_mobile_core::protocol::friday_ask::{
-    FRIDAY_ANSWER, FRIDAY_ASK, FRIDAY_PANIC, answer_error_body, answer_ok_body, ask_of,
-    request_text,
+    AWAY_SUMMARY, AWAY_SUMMARY_REPLY, FRIDAY_ACK, FRIDAY_ANSWER, FRIDAY_ASK, FRIDAY_PANIC,
+    answer_error_body, answer_ok_body, ask_of, away_summary_reply_body, id_of, request_text,
+    with_id,
 };
 use friday_mobile_core::protocol::kdeconnect::{DeviceSender, NetworkPacket, Plugin};
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
-use std::time::Duration;
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
 
 /// How long to wait before killing `friday-ctl`: 130 s.
 const TIMEOUT: Duration = Duration::from_secs(130);
 
 /// Active ask requests by device id, allowing only one ask at a time per phone.
 static ACTIVE_ASKS: LazyLock<DashSet<String>> = LazyLock::new(Default::default);
+
+/// Most unacknowledged answers kept per phone.
+const MAX_UNACKED: usize = 10;
+
+/// How long an answer waits for the phone's acknowledgement: 15 minutes.
+const UNACKED_FOR: Duration = Duration::from_secs(15 * 60);
+
+/// Answers the phone has not acknowledged, per device id, oldest first.
+/// Memory only: never written to disk, gone when the daemon restarts.
+#[derive(Default)]
+pub struct UnackedAnswers(Mutex<PerDevice>);
+
+/// One device's kept answers: `(request id, answer body, when kept)`.
+type PerDevice = HashMap<String, Vec<(String, serde_json::Value, Instant)>>;
+
+impl UnackedAnswers {
+    fn lock(&self) -> std::sync::MutexGuard<'_, PerDevice> {
+        self.0.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// Keep `body` (an answer, never an error) under the request `id`; the
+    /// oldest goes when the phone already has [`MAX_UNACKED`].
+    pub fn keep(&self, device: &str, id: &str, body: serde_json::Value, now: Instant) {
+        let mut all = self.lock();
+        let list = all.entry(device.to_string()).or_default();
+        list.retain(|(kept, _, at)| kept != id && now.duration_since(*at) < UNACKED_FOR);
+        list.push((id.to_string(), body, now));
+        if list.len() > MAX_UNACKED {
+            list.remove(0);
+        }
+    }
+
+    /// The kept answer to `id`, if it is still within [`UNACKED_FOR`].
+    pub fn replay(&self, device: &str, id: &str, now: Instant) -> Option<serde_json::Value> {
+        self.lock()
+            .get(device)?
+            .iter()
+            .find_map(|(kept, body, at)| {
+                (kept == id && now.duration_since(*at) < UNACKED_FOR).then(|| body.clone())
+            })
+    }
+
+    /// The phone stored the answer to `id`: forget it.
+    pub fn ack(&self, device: &str, id: &str) {
+        let mut all = self.lock();
+        if let Some(list) = all.get_mut(device) {
+            list.retain(|(kept, _, _)| kept != id);
+            if list.is_empty() {
+                all.remove(device);
+            }
+        }
+    }
+
+    /// How many answers wait for this phone to acknowledge them.
+    pub fn count(&self, device: &str, now: Instant) -> usize {
+        self.lock().get(device).map_or(0, |list| {
+            list.iter()
+                .filter(|(_, _, at)| now.duration_since(*at) < UNACKED_FOR)
+                .count()
+        })
+    }
+}
+
+/// The answers the phones have not yet acknowledged.
+pub static UNACKED: LazyLock<UnackedAnswers> = LazyLock::new(Default::default);
 
 /// RAII guard ensuring a phone is removed from `ACTIVE_ASKS` when its turn completes.
 struct AskGuard(String);
@@ -218,11 +286,11 @@ impl Plugin for FridayAskPlugin {
     }
 
     fn incoming_capabilities(&self) -> &'static [&'static str] {
-        &[FRIDAY_ASK, FRIDAY_PANIC]
+        &[FRIDAY_ASK, FRIDAY_PANIC, FRIDAY_ACK, AWAY_SUMMARY]
     }
 
     fn outgoing_capabilities(&self) -> &'static [&'static str] {
-        &[FRIDAY_ANSWER]
+        &[FRIDAY_ANSWER, AWAY_SUMMARY_REPLY]
     }
 
     async fn handle_packet(&self, packet: &NetworkPacket, sender: &dyn DeviceSender) -> Result<()> {
@@ -236,11 +304,44 @@ impl Plugin for FridayAskPlugin {
                 .send_packet(&NetworkPacket::new(FRIDAY_ANSWER).with_body(body))
                 .await;
         }
+        if packet.packet_type == AWAY_SUMMARY {
+            // Counts only. Alerts and PAM approval requests are not kept for a
+            // phone that was away (a missed alert is dropped, an approval times
+            // out), so those two are always 0.
+            let now = Instant::now();
+            let body = away_summary_reply_body(
+                UNACKED.count(sender.device_id(), now),
+                0,
+                crate::asks::waiting_count(),
+                0,
+            );
+            return sender
+                .send_packet(&NetworkPacket::new(AWAY_SUMMARY_REPLY).with_body(body))
+                .await;
+        }
+        if packet.packet_type == FRIDAY_ACK {
+            if let Some(id) = id_of(&packet.body) {
+                UNACKED.ack(sender.device_id(), &id);
+            }
+            return Ok(());
+        }
         if packet.packet_type != FRIDAY_ASK {
             return Ok(());
         }
 
         let device_id = sender.device_id().to_string();
+        let request_id = id_of(&packet.body);
+
+        // The same request again (its answer was lost on the way): the answer
+        // already made, not FRIDAY asked twice.
+        if let Some(id) = &request_id
+            && let Some(body) = UNACKED.replay(&device_id, id, Instant::now())
+        {
+            tracing::info!(device = %device_id, "Replaying an unacknowledged answer");
+            return sender
+                .send_packet(&NetworkPacket::new(FRIDAY_ANSWER).with_body(body))
+                .await;
+        }
 
         // One ask at a time per phone
         if !ACTIVE_ASKS.insert(device_id.clone()) {
@@ -300,6 +401,13 @@ impl Plugin for FridayAskPlugin {
             answer_len = answer_len,
             "FRIDAY replied"
         );
+
+        // Only a real answer waits for the phone's acknowledgement; an error is
+        // asked again.
+        let body = with_id(body, request_id.as_deref());
+        if let (true, Some(id)) = (is_ok, &request_id) {
+            UNACKED.keep(&device_id, id, body.clone(), Instant::now());
+        }
 
         sender
             .send_packet(&NetworkPacket::new(FRIDAY_ANSWER).with_body(body))
@@ -533,5 +641,178 @@ fi
     fn the_panic_needs_the_ask_friday_permission() {
         use friday_mobile_core::protocol::permissions::{Capability, capability_for};
         assert_eq!(capability_for(FRIDAY_PANIC), Some(Capability::FridayAsk));
+    }
+
+    #[test]
+    fn an_unacked_answer_is_replayed_until_acked() {
+        let store = UnackedAnswers::default();
+        let t0 = Instant::now();
+        store.keep("p", "q1", answer_ok_body("a1"), t0);
+        assert_eq!(store.replay("p", "q1", t0), Some(answer_ok_body("a1")));
+        // Another phone, or another id, gets nothing.
+        assert_eq!(store.replay("other", "q1", t0), None);
+        assert_eq!(store.replay("p", "q2", t0), None);
+        assert_eq!(store.count("p", t0), 1);
+        store.ack("p", "q1");
+        assert_eq!(store.replay("p", "q1", t0), None);
+        assert_eq!(store.count("p", t0), 0);
+    }
+
+    #[test]
+    fn an_unacked_answer_expires_after_15_minutes() {
+        let store = UnackedAnswers::default();
+        let t0 = Instant::now();
+        store.keep("p", "q1", answer_ok_body("a1"), t0);
+        let almost = t0 + UNACKED_FOR - Duration::from_secs(1);
+        assert!(store.replay("p", "q1", almost).is_some());
+        let late = t0 + UNACKED_FOR;
+        assert_eq!(store.replay("p", "q1", late), None);
+        assert_eq!(store.count("p", late), 0);
+    }
+
+    #[test]
+    fn a_phone_keeps_at_most_ten_unacked_answers() {
+        let store = UnackedAnswers::default();
+        let t0 = Instant::now();
+        for n in 0..12 {
+            store.keep("p", &format!("q{n}"), answer_ok_body("a"), t0);
+        }
+        assert_eq!(store.count("p", t0), MAX_UNACKED);
+        // The oldest two went.
+        assert_eq!(store.replay("p", "q0", t0), None);
+        assert_eq!(store.replay("p", "q1", t0), None);
+        assert!(store.replay("p", "q2", t0).is_some());
+        assert!(store.replay("p", "q11", t0).is_some());
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn the_same_id_asked_again_is_replayed_not_asked_twice() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = std::env::temp_dir().join(format!("fm-ask-id-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let counter = dir.join("runs");
+        // A fake friday-ctl that counts how often it ran.
+        let script = dir.join("friday-ctl");
+        std::fs::write(
+            &script,
+            format!(
+                "#!/bin/sh\necho x >> '{}'\necho '{{\"result\": \"the answer\"}}'\n",
+                counter.display()
+            ),
+        )
+        .unwrap();
+        std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let path = std::env::var_os("PATH").unwrap();
+        let mut with_fake = dir.as_os_str().to_os_string();
+        with_fake.push(":");
+        with_fake.push(&path);
+        unsafe { std::env::set_var("PATH", &with_fake) };
+
+        let plugin = FridayAskPlugin::new();
+        let sent = Arc::new(Mutex::new(Vec::new()));
+        let sender = MockSender {
+            device_id: "phone-replay-test".to_string(),
+            sent: sent.clone(),
+        };
+        let ask = |id: Option<&str>| {
+            NetworkPacket::new(FRIDAY_ASK)
+                .with_body(with_id(serde_json::json!({ "text": "hello" }), id))
+        };
+        let runs = || std::fs::read_to_string(&counter).map_or(0, |s| s.lines().count());
+
+        plugin
+            .handle_packet(&ask(Some("req-1")), &sender)
+            .await
+            .unwrap();
+        plugin
+            .handle_packet(&ask(Some("req-1")), &sender)
+            .await
+            .unwrap();
+        assert_eq!(runs(), 1);
+        {
+            let got = sent.lock().await;
+            assert_eq!(got.len(), 2);
+            assert_eq!(got[0].body, got[1].body);
+            assert_eq!(got[0].body["id"], "req-1");
+            assert_eq!(got[0].body["answer"], "the answer");
+        }
+
+        // Acknowledged: asking the id again asks FRIDAY again.
+        let ack = NetworkPacket::new(FRIDAY_ACK).with_body(serde_json::json!({ "id": "req-1" }));
+        plugin.handle_packet(&ack, &sender).await.unwrap();
+        plugin
+            .handle_packet(&ask(Some("req-1")), &sender)
+            .await
+            .unwrap();
+        assert_eq!(runs(), 2);
+
+        // An old phone sends no id: asked every time, nothing kept, no id echoed.
+        plugin.handle_packet(&ask(None), &sender).await.unwrap();
+        plugin.handle_packet(&ask(None), &sender).await.unwrap();
+        assert_eq!(runs(), 4);
+        assert!(sent.lock().await.last().unwrap().body.get("id").is_none());
+
+        unsafe { std::env::set_var("PATH", path) };
+        let _ = std::fs::remove_dir_all(&dir);
+        UNACKED.ack("phone-replay-test", "req-1");
+    }
+
+    #[test]
+    fn the_ack_needs_the_ask_friday_permission() {
+        use friday_mobile_core::protocol::permissions::{Capability, capability_for};
+        assert_eq!(capability_for(FRIDAY_ACK), Some(Capability::FridayAsk));
+    }
+
+    #[tokio::test]
+    async fn errors_and_the_panic_are_never_kept_or_replayed() {
+        let plugin = FridayAskPlugin::new();
+        let sent = Arc::new(Mutex::new(Vec::new()));
+        let sender = MockSender {
+            device_id: "phone-noreplay".to_string(),
+            sent: sent.clone(),
+        };
+        // An empty ask with an id is an error answer: nothing is kept.
+        let bad = NetworkPacket::new(FRIDAY_ASK)
+            .with_body(serde_json::json!({ "text": "  ", "id": "req-e" }));
+        plugin.handle_packet(&bad, &sender).await.unwrap();
+        assert_eq!(UNACKED.count("phone-noreplay", Instant::now()), 0);
+        assert_eq!(sent.lock().await[0].body["error"], "empty");
+        assert_eq!(
+            UNACKED.replay("phone-noreplay", "req-e", Instant::now()),
+            None
+        );
+    }
+
+    #[tokio::test]
+    async fn the_away_summary_counts_unacked_answers_and_sends_zero_where_nothing_is_kept() {
+        let plugin = FridayAskPlugin::new();
+        let sent = Arc::new(Mutex::new(Vec::new()));
+        let sender = MockSender {
+            device_id: "phone-away-test".to_string(),
+            sent: sent.clone(),
+        };
+        let ask = NetworkPacket::new(AWAY_SUMMARY).with_body(serde_json::json!({"since_unix": 1}));
+        plugin.handle_packet(&ask, &sender).await.unwrap();
+        UNACKED.keep("phone-away-test", "a1", answer_ok_body("x"), Instant::now());
+        UNACKED.keep("phone-away-test", "a2", answer_ok_body("y"), Instant::now());
+        plugin.handle_packet(&ask, &sender).await.unwrap();
+        let got = sent.lock().await;
+        assert_eq!(got[0].packet_type, AWAY_SUMMARY_REPLY);
+        assert_eq!(got[0].body["answers_ready"], 0);
+        assert_eq!(got[1].body["answers_ready"], 2);
+        assert_eq!(got[1].body["alerts_missed"], 0);
+        assert_eq!(got[1].body["approvals_missed"], 0);
+        // Counts only: no text of any answer.
+        assert!(!got[1].body.to_string().contains('x'));
+        drop(got);
+        UNACKED.ack("phone-away-test", "a1");
+        UNACKED.ack("phone-away-test", "a2");
+    }
+
+    #[test]
+    fn the_away_summary_needs_the_ask_friday_permission() {
+        use friday_mobile_core::protocol::permissions::{Capability, capability_for};
+        assert_eq!(capability_for(AWAY_SUMMARY), Some(Capability::FridayAsk));
     }
 }
