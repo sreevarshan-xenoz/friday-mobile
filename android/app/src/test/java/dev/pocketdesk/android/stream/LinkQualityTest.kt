@@ -128,6 +128,22 @@ class LinkQualityTest {
         )
     }
 
+    @Test
+    fun reconnectingLinkIsNeverRatedGoodAndKeepsReasonLine() {
+        assertEquals(
+            Level.NO_CONNECTION,
+            LinkQuality.of(rttMs = 4, rttSamples = 8, e2eMs = 40, recentDrops = 0, reconnecting = true),
+        )
+        assertEquals(
+            "Home network, 4 ms",
+            LinkQuality.describe(Level.NO_CONNECTION, PathKind.HOME, rttMs = 4, recentDrops = 0, res = res),
+        )
+        assertEquals(
+            "No connection",
+            LinkQuality.describe(Level.NO_CONNECTION, PathKind.UNKNOWN, rttMs = 0, recentDrops = 0, res = res),
+        )
+    }
+
     @Suppress("DEPRECATION")
     private fun xmlResources(): Resources {
         val doc = DocumentBuilderFactory.newInstance()

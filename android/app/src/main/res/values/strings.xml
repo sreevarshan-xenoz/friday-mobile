@@ -88,6 +88,7 @@
     <string name="link_good">Good connection</string>
     <string name="link_fair">Fair connection</string>
     <string name="link_poor">Poor connection</string>
+    <string name="link_no_connection">No connection</string>
     <string name="link_path_home">Home network</string>
     <string name="link_path_internet">Over the internet</string>
     <string name="link_path_relay">Over the internet via relay</string>

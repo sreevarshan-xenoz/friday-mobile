@@ -1359,6 +1359,7 @@ fun RemoteScreen(
                                 controlPort = controlPort,
                                 details = dev.pocketdesk.android.Prefs.connectionDetails(context),
                                 live = status is StreamStatus.Up,
+                                reconnecting = linkQuiet,
                                 transport = (status as? StreamStatus.Up)?.kind,
                             )
                             // A live WAN link keeps a small badge reporting *how* it

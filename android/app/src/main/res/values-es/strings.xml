@@ -73,6 +73,7 @@
     <string name="link_good">Buena conexión</string>
     <string name="link_fair">Conexión regular</string>
     <string name="link_poor">Mala conexión</string>
+    <string name="link_no_connection">Sin conexión</string>
     <string name="link_path_home">Red local</string>
     <string name="link_path_internet">Por internet</string>
     <string name="link_path_relay">Por internet vía retransmisión</string>

@@ -73,6 +73,7 @@
     <string name="link_good">நல்ல இணைப்பு</string>
     <string name="link_fair">சுமாரான இணைப்பு</string>
     <string name="link_poor">மோசமான இணைப்பு</string>
+    <string name="link_no_connection">இணைப்பு இல்லை</string>
     <string name="link_path_home">வீட்டு நெட்வொர்க்</string>
     <string name="link_path_internet">இணையம் வழியே</string>
     <string name="link_path_relay">ரிலே வழியே இணையம்</string>
