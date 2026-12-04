@@ -25,6 +25,8 @@ class DecodeGate {
 
     val isOpen: Boolean get() = running.get() && !stopped.get()
 
+    val isStopped: Boolean get() = stopped.get()
+
     fun stop() {
         stopped.set(true)
         running.set(false)

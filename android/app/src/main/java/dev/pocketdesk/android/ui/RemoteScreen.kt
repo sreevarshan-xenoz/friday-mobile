@@ -748,6 +748,26 @@ fun RemoteScreen(
     // instead of waiting out the reconnect backoff timer.
     var lastRedialMs by remember { mutableLongStateOf(0L) }
     val statusNow = rememberUpdatedState(streamStatus)
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle) {
+        var paused = false
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            when (event) {
+                androidx.lifecycle.Lifecycle.Event.ON_PAUSE -> paused = true
+                androidx.lifecycle.Lifecycle.Event.ON_RESUME -> {
+                    if (paused) {
+                        paused = false
+                        if (statusNow.value is StreamStatus.Up) {
+                            RustCore.requestKeyframe()
+                        }
+                    }
+                }
+                else -> Unit
+            }
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
     val quietNow = rememberUpdatedState(linkQuiet)
     LaunchedEffect(address) {
         var seenSeq = RedialSignals.currentSeq()
@@ -1318,6 +1338,7 @@ fun RemoteScreen(
                                 controlPort = controlPort,
                                 details = dev.pocketdesk.android.Prefs.connectionDetails(context),
                                 live = status is StreamStatus.Up,
+                                transport = (status as? StreamStatus.Up)?.kind,
                             )
                             // A live WAN link keeps a small badge reporting *how* it
                             // is connected (R4 A1) — punched-direct vs relayed, since

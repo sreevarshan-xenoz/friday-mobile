@@ -2840,9 +2840,13 @@ async fn claim_session(
             && handle.connection.close_reason().is_none()
         {
             tracing::info!("Session already active for {address}, skipping connect");
-            return Claim::AlreadyUp {
-                over_internet: handle.port == 0,
-            };
+            let over_internet = handle.port == 0;
+            let conn = mode.gets_picture().then(|| handle.connection.clone());
+            drop(handle_guard);
+            if let Some(conn) = conn {
+                friday_mobile_core::streaming::client::send_keyframe_request(&conn).await;
+            }
+            return Claim::AlreadyUp { over_internet };
         }
         tracing::info!(
             "Stopping existing session for {} before connecting to {address}",
@@ -3402,6 +3406,11 @@ pub async fn connect_streaming_bluetooth(
                 && handle.connection.close_reason().is_none()
             {
                 tracing::info!("Bluetooth session already active for {address}, skipping connect");
+                let conn = mode.gets_picture().then(|| handle.connection.clone());
+                drop(handle_guard);
+                if let Some(conn) = conn {
+                    friday_mobile_core::streaming::client::send_keyframe_request(&conn).await;
+                }
                 return Ok(());
             }
             tracing::info!(
@@ -5165,6 +5174,44 @@ pub async fn send_quality_preset(preset: u8) -> Result<(), String> {
         quic_conn.ok_or_else(|| "Quality preset requires an active QUIC session".to_string())?;
 
     let data = InputPacket::QualityPreset { preset }.encode();
+    let mut send_stream = conn
+        .open_uni()
+        .await
+        .map_err(|e| format!("QUIC open stream: {e}"))?;
+    send_stream
+        .write_all(&data)
+        .await
+        .map_err(|e| format!("QUIC write: {e}"))?;
+    send_stream
+        .finish()
+        .map_err(|e| format!("QUIC finish: {e}"))?;
+    Ok(())
+}
+
+/// Ask the desktop for an IDR keyframe over the existing control channel
+/// (decoder lost reference or session resumed).
+pub async fn request_keyframe() -> Result<(), String> {
+    let quic_conn = {
+        let guard = (*STREAMING_HANDLE).lock().await;
+        if let Some(h) = guard.as_ref() {
+            Some(h.connection.clone())
+        } else {
+            let v2_guard = (*crate::V2_HANDLE).lock().await;
+            v2_guard
+                .as_ref()
+                .map(|h| QuinnConnection::shared(h.connection.clone()))
+        }
+    };
+
+    let conn = quic_conn
+        .ok_or_else(|| "Keyframe request requires an active streaming connection".to_string())?;
+    send_keyframe_on(&conn).await
+}
+
+async fn send_keyframe_on(
+    conn: &friday_mobile_core::streaming::SharedConnection,
+) -> Result<(), String> {
+    let data = InputPacket::RequestKeyframe.encode();
     let mut send_stream = conn
         .open_uni()
         .await
@@ -7007,5 +7054,40 @@ mod bluetooth_road_tests {
             true,
         );
         assert!(turn.contains("one file at a time over Bluetooth"), "{turn}");
+    }
+}
+
+#[cfg(test)]
+mod keyframe_tests {
+    use super::*;
+    use friday_mobile_core::streaming::byte_stream::{ByteStreamConnection, Role};
+
+    #[tokio::test]
+    async fn request_keyframe_requires_active_connection() {
+        let _serial = super::receive_tests::SESSION_STATICS.lock().await;
+        let err = request_keyframe().await.expect_err("no active session");
+        assert!(err.contains("active streaming connection"), "{err}");
+    }
+
+    #[tokio::test]
+    async fn send_keyframe_on_writes_request_packet() {
+        let (a, b) = tokio::io::duplex(4096);
+        let nowhere = std::net::SocketAddr::from(([0, 0, 0, 0], 0));
+        let client: friday_mobile_core::streaming::SharedConnection =
+            ByteStreamConnection::new(a, Role::Dialer, nowhere, None);
+        let server: friday_mobile_core::streaming::SharedConnection =
+            ByteStreamConnection::new(b, Role::Listener, nowhere, None);
+
+        send_keyframe_on(&client).await.expect("send succeeds");
+
+        let mut stream = tokio::time::timeout(Duration::from_secs(2), server.accept_uni())
+            .await
+            .expect("accept in time")
+            .expect("stream");
+        let bytes = stream.read_to_end(64).await.expect("read");
+        assert!(matches!(
+            InputPacket::decode(&bytes).expect("valid packet"),
+            InputPacket::RequestKeyframe
+        ));
     }
 }

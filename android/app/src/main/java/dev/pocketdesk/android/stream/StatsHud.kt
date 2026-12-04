@@ -3,6 +3,7 @@ package dev.pocketdesk.android.stream
 import android.os.SystemClock
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,6 +31,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -64,10 +66,12 @@ fun StatsHud(
     controlPort: Int = 1716,
     details: Boolean = true,
     live: Boolean = true,
+    transport: StreamTransportKind? = null,
 ) {
     var stats by remember { mutableStateOf<RustCore.StreamingStats?>(null) }
     var battery by remember { mutableStateOf<String?>(null) }
     var recentDrops by remember { mutableLongStateOf(0L) }
+    var expanded by remember { mutableStateOf(false) }
     val drops = remember { LinkQuality.DropWindow(spanMs = 3_000) }
 
     LaunchedEffect(refreshMs) {
@@ -109,11 +113,19 @@ fun StatsHud(
     }
 
     val s = stats ?: return
+    val level = LinkQuality.of(s.rttMs, s.rttSamples, s.e2eLatencyMs, recentDrops)
+    val summary = LinkQuality.describe(
+        level,
+        LinkQuality.pathOf(transport, s.linkState),
+        s.rttMs,
+        recentDrops,
+        LocalResources.current,
+    )
     if (!details) {
         // Only a stream that is up has a connection to judge: a refused or
         // dropped one keeps its last numbers, which would read as "poor".
         if (!live) return
-        QualityDot(LinkQuality.of(s.rttMs, s.rttSamples, s.e2eLatencyMs, recentDrops), modifier)
+        QualityDot(level, summary, expanded, onToggle = { expanded = !expanded }, modifier = modifier)
         return
     }
     Column(
@@ -124,6 +136,17 @@ fun StatsHud(
             .padding(horizontal = 10.dp, vertical = 6.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
+        if (live) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier
+                        .size(10.dp)
+                        .background(dotColour(level), CircleShape),
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(summary, color = Color.White, style = MaterialTheme.typography.labelSmall)
+            }
+        }
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -152,29 +175,55 @@ fun StatsHud(
     }
 }
 
-/** The connection in a dot and a word, the word for those who cannot tell the colours apart. */
+private fun dotColour(level: LinkQuality.Level): Color = when (level) {
+    LinkQuality.Level.MEASURING -> Color(0xFF9E9E9E)
+    LinkQuality.Level.GOOD -> Color(0xFF4CAF50)
+    LinkQuality.Level.FAIR -> Color(0xFFFFC107)
+    LinkQuality.Level.POOR -> Color(0xFFF44336)
+}
+
+/**
+ * The connection in a dot and a word, the word for those who cannot tell the
+ * colours apart; tapping toggles the short plain line naming path and reason.
+ */
 @Composable
-private fun QualityDot(level: LinkQuality.Level, modifier: Modifier) {
-    val (colour, word) = when (level) {
-        LinkQuality.Level.MEASURING -> Color(0xFF9E9E9E) to R.string.link_measuring
-        LinkQuality.Level.GOOD -> Color(0xFF4CAF50) to R.string.link_good
-        LinkQuality.Level.FAIR -> Color(0xFFFFC107) to R.string.link_fair
-        LinkQuality.Level.POOR -> Color(0xFFF44336) to R.string.link_poor
+private fun QualityDot(
+    level: LinkQuality.Level,
+    summary: String,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    modifier: Modifier,
+) {
+    val word = when (level) {
+        LinkQuality.Level.MEASURING -> R.string.link_measuring
+        LinkQuality.Level.GOOD -> R.string.link_good
+        LinkQuality.Level.FAIR -> R.string.link_fair
+        LinkQuality.Level.POOR -> R.string.link_poor
     }
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
+    Column(
         modifier = modifier
             .clip(RoundedCornerShape(12.dp))
             .background(Color.Black.copy(alpha = 0.55f))
+            .clickable(role = Role.Button, onClick = onToggle)
             .padding(horizontal = 10.dp, vertical = 5.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        Box(
-            Modifier
-                .size(10.dp)
-                .background(colour, CircleShape),
-        )
-        Spacer(Modifier.width(6.dp))
-        Text(stringResource(word), color = Color.White, style = MaterialTheme.typography.labelSmall)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier
+                    .size(10.dp)
+                    .background(dotColour(level), CircleShape),
+            )
+            Spacer(Modifier.width(6.dp))
+            Text(stringResource(word), color = Color.White, style = MaterialTheme.typography.labelSmall)
+        }
+        if (expanded) {
+            Text(
+                summary,
+                color = Color.White.copy(alpha = 0.85f),
+                style = MaterialTheme.typography.labelSmall,
+            )
+        }
     }
 }
 

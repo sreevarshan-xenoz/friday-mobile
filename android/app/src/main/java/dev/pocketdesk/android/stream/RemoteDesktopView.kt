@@ -636,6 +636,8 @@ private class DecoderHost {
     ) {
         if (thread != null) return
         val active = H264Decoder(surface, width, height, onVideoSize, onCodec)
+        active.connectStartedAtMs = android.os.SystemClock.elapsedRealtime()
+        active.onNeedKeyframe = { RustCore.requestKeyframe() }
         decoder = active
         val gen = DesktopAudio.newGeneration(context)
         generation = gen
@@ -653,6 +655,13 @@ private class DecoderHost {
         }
         report(StreamStatus.Connecting)
         thread = Thread({
+            // Pre-create and configure MediaCodec in parallel with the network
+            // handshake so decoding begins immediately at the first frame.
+            val prepThread = Thread({ active.prepare() }, "h264-codec-prep").apply {
+                isDaemon = true
+                priority = Thread.MAX_PRIORITY
+                start()
+            }
             // The Rust bridge blocks, so connect + drain share this thread.
             // While the control link runs over Bluetooth (the Wi-Fi is gone),
             // the screen goes that way first, at the computer's low setting,
@@ -690,6 +699,7 @@ private class DecoderHost {
                     )
                 }
             }
+            runCatching { prepThread.join(2000) }
             report(status)
             if (connected) {
                 // Before start(), which is the decode loop and returns only when
@@ -698,6 +708,7 @@ private class DecoderHost {
                 try {
                     active.start()
                 } finally {
+                    active.releasePrepared()
                     DesktopAudio.streamDown(gen)
                 }
                 // The decode loop ended on its own (the feed stalled, or the
@@ -705,6 +716,8 @@ private class DecoderHost {
                 // does not keep a session for a phone showing an error card.
                 // A stop() that already ran took `decoder`, so this skips.
                 if (decoder === active) runCatching { RustCore.stopStreaming() }
+            } else {
+                active.releasePrepared()
             }
         }, "h264-decode").apply {
             isDaemon = true

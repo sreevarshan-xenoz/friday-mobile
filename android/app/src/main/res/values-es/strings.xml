@@ -73,6 +73,22 @@
     <string name="link_good">Buena conexión</string>
     <string name="link_fair">Conexión regular</string>
     <string name="link_poor">Mala conexión</string>
+    <string name="link_path_home">Red local</string>
+    <string name="link_path_internet">Por internet</string>
+    <string name="link_path_relay">Por internet vía retransmisión</string>
+    <string name="link_path_bluetooth">Por Bluetooth</string>
+    <string name="link_reason_measuring">midiendo…</string>
+    <string name="link_reason_ms">%1$d ms</string>
+    <string name="link_reason_weak_signal">señal débil</string>
+    <string name="link_reason_high_delay">retardo alto</string>
+    <plurals name="link_frames_lost">
+        <item quantity="one">%1$d fotograma perdido</item>
+        <item quantity="many">%1$d fotogramas perdidos</item>
+        <item quantity="other">%1$d fotogramas perdidos</item>
+    </plurals>
+    <string name="link_line_with_reason">%1$s, %2$s</string>
+    <string name="link_line_slow">Lenta: %1$s</string>
+    <string name="link_measuring_line">Midiendo…</string>
     <string name="settings_trackpad_speed">Velocidad del panel táctil</string>
     <string name="settings_trackpad_speed_summary">Cuánto se mueve el cursor por cada movimiento del dedo en modo panel táctil</string>
     <string name="settings_pen_pressure">Presión del lápiz</string>
@@ -1051,6 +1067,9 @@
     <string name="ask_friday_copy">Copiar</string>
     <string name="ask_friday_copied">Copiado al portapapeles</string>
     <string name="ask_friday_close">Cerrar</string>
+    <string name="ask_share_confirm_title">¿Preguntar a FRIDAY sobre esto?</string>
+    <string name="ask_share_confirm_message">En %1$s: %2$s</string>
+    <string name="ask_share_text_only">Preguntar a FRIDAY solo acepta texto o enlaces.</string>
     <string name="ask_chat_close">Cerrar</string>
     <string name="ask_chat_on">en %1$s</string>
     <string name="ask_chat_empty">Pregúntale lo que quieras a FRIDAY. Responde desde %1$s.</string>
