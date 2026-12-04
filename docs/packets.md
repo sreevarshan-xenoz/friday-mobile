@@ -77,6 +77,8 @@ Each packet is one line of JSON on the control channel (`docs/protocol-spec.md`)
 | `kdeconnect.pocketdesk.notification_reply` | yes |  | Clipboard | notification_reply |
 | `kdeconnect.pocketdesk.pair` | yes | yes | none (any phone: pairing) | pair |
 | `kdeconnect.pocketdesk.peek` | yes |  | Peek | peek |
+| `kdeconnect.pocketdesk.pet` | yes | yes | FridayAsk | pet |
+| `kdeconnect.pocketdesk.pet_touch` | yes |  | FridayAsk | pet |
 | `kdeconnect.pocketdesk.phone_action` |  | yes |  | links |
 | `kdeconnect.pocketdesk.phone_app_icons` | yes |  | PhoneActions | phone_apps |
 | `kdeconnect.pocketdesk.phone_app_opened` | yes |  | PhoneActions | phone_apps |

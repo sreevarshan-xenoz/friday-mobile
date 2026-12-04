@@ -432,6 +432,19 @@ fun HomeScreen(
     var offeringWake by remember { mutableStateOf<HostStore.Host?>(null) }
     // The card whose tap is still deciding whether its computer is asleep.
     var checkingAddress by remember { mutableStateOf<String?>(null) }
+    // Item 9: the desktop pet's current look on the primary/linked computer.
+    val petHost = PetRule.targetHost(hosts, RustCore.controlPeer())
+    var petLook by remember { mutableStateOf<PetRule.PetLook?>(null) }
+    var petting by remember { mutableStateOf(false) }
+    LaunchedEffect(petHost?.address, petHost?.controlPort, resumes) {
+        val target = petHost ?: run {
+            petLook = null
+            return@LaunchedEffect
+        }
+        petLook = withContext(Dispatchers.IO) {
+            RustCore.petLook(target.address, target.controlPort).getOrNull()?.let(PetRule::parse)
+        }
+    }
 
     // The computer is awake once its server answers on the control port
     // (whatever address it is saved under). Away, a LAN address never
@@ -558,6 +571,29 @@ fun HomeScreen(
                 dev.pocketdesk.android.ask.AwaySummary.card.value?.let { counts ->
                     item(key = "#away") {
                         AwayCard(counts) { dev.pocketdesk.android.ask.AwaySummary.dismiss(context) }
+                    }
+                }
+                if (PetRule.shouldShow(petHost != null, petLook)) {
+                    val look = petLook!!
+                    val target = petHost!!
+                    item(key = "#pet") {
+                        PetCard(
+                            look = look,
+                            petting = petting,
+                            onPet = {
+                                if (petting) return@PetCard
+                                petting = true
+                                scope.launch {
+                                    val updated = withContext(Dispatchers.IO) {
+                                        RustCore.petTouch(target.address, target.controlPort).getOrNull()
+                                    }
+                                    if (updated != null) {
+                                        petLook = PetRule.parse(updated)
+                                    }
+                                    petting = false
+                                }
+                            },
+                        )
                     }
                 }
                 // Only with a computer saved: the background features need
@@ -1014,6 +1050,46 @@ private fun AwayCard(counts: dev.pocketdesk.android.ask.AwaySummaryRule.Counts, 
         Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
             Text(text, style = MaterialTheme.typography.bodyMedium)
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.away_dismiss)) }
+        }
+    }
+}
+
+/** The desktop pet's current look (kind, mood, fixed line, bond/energy) with a Pet button. */
+@Composable
+private fun PetCard(look: PetRule.PetLook, petting: Boolean, onPet: () -> Unit) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                PetRule.mark(look.kind),
+                style = MaterialTheme.typography.headlineMedium,
+            )
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    "${PetRule.displayName(look.kind)} · ${look.mood}",
+                    style = MaterialTheme.typography.titleSmall,
+                )
+                if (look.line.isNotBlank()) {
+                    Text(
+                        look.line,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+                Text(
+                    stringResource(R.string.pet_stats, look.bond, look.energy),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Spacer(Modifier.width(8.dp))
+            OutlinedButton(onClick = onPet, enabled = !petting) {
+                Text(stringResource(R.string.pet_button))
+            }
         }
     }
 }

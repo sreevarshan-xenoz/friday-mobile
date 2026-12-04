@@ -1431,4 +1431,6 @@
     <string name="friday_feed_undoing">Undoing…</string>
     <string name="friday_feed_undone">Undone.</string>
     <string name="friday_feed_cant_undo">Could not undo: %1$s</string>
+    <string name="pet_button">Pet</string>
+    <string name="pet_stats">Bond %1$d · Energy %2$d</string>
 </resources>

@@ -30,6 +30,7 @@ mod media_presses;
 mod notes;
 mod notification_answers;
 mod peer_names;
+mod pet;
 mod phone_actions;
 mod phone_file_requests;
 mod phone_screen;
@@ -2039,6 +2040,32 @@ pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeSendFri
     let address = jstring_to_string(&mut env, &address);
     let id = jstring_to_string(&mut env, &id);
     let json = envelope(RUNTIME.block_on(friday_ask::send_undo(address, port as u16, id)));
+    to_jstring(&mut env, json)
+}
+
+/// The desktop pet's current look: `{"ok": "{pet json}"}` or `{"error": reason}`.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeGetPet(
+    mut env: JNIEnv<'_>,
+    _class: JClass<'_>,
+    address: JString<'_>,
+    port: jint,
+) -> jstring {
+    let address = jstring_to_string(&mut env, &address);
+    let json = envelope(RUNTIME.block_on(pet::get_pet(address, port as u16)));
+    to_jstring(&mut env, json)
+}
+
+/// Pet the desktop pet: `{"ok": "{pet json}"}` or `{"error": reason}`.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_dev_pocketdesk_android_bridge_RustCore_nativeTouchPet(
+    mut env: JNIEnv<'_>,
+    _class: JClass<'_>,
+    address: JString<'_>,
+    port: jint,
+) -> jstring {
+    let address = jstring_to_string(&mut env, &address);
+    let json = envelope(RUNTIME.block_on(pet::touch_pet(address, port as u16)));
     to_jstring(&mut env, json)
 }
 

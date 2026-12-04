@@ -1400,4 +1400,6 @@
     <string name="friday_feed_undoing">செயல்தவிர்க்கிறது…</string>
     <string name="friday_feed_undone">செயல்தவிர்க்கப்பட்டது.</string>
     <string name="friday_feed_cant_undo">செயல்தவிர்க்க முடியவில்லை: %1$s</string>
+    <string name="pet_button">தடவு</string>
+    <string name="pet_stats">நெருக்கம் %1$d · ஆற்றல் %2$d</string>
 </resources>

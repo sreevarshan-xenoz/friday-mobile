@@ -17,6 +17,7 @@ pub mod notification;
 pub mod notification_reply;
 pub mod pair;
 pub mod peek;
+pub mod pet;
 pub mod phone_apps;
 pub mod phone_battery;
 pub mod phone_contacts;
@@ -123,6 +124,7 @@ pub fn register_all() -> PluginSet {
     registry.register(tasks::TasksPlugin);
     registry.register(deck::DeckPlugin);
     registry.register(peek::PeekPlugin);
+    registry.register(pet::PetPlugin);
     registry.register(crate::asks::AskPlugin);
     registry.register(note::NotePlugin);
     registry.register(friday_ask::FridayAskPlugin::new());

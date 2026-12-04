@@ -245,6 +245,8 @@ pub fn capability_for(packet_type: &str) -> Option<Capability> {
         // Latest autonomous actions feed and file undo from the phone.
         crate::protocol::friday_ask::FRIDAY_FEED
         | crate::protocol::friday_ask::FRIDAY_UNDO => Capability::FridayAsk,
+        // Desktop pet look and touch: counts + fixed-pool line only.
+        crate::protocol::pet::PET | crate::protocol::pet::PET_TOUCH => Capability::FridayAsk,
         _ => return None,
     })
 }

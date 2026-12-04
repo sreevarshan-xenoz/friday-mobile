@@ -1416,4 +1416,6 @@
     <string name="friday_feed_undoing">Deshaciendo…</string>
     <string name="friday_feed_undone">Deshecho.</string>
     <string name="friday_feed_cant_undo">No se pudo deshacer: %1$s</string>
+    <string name="pet_button">Acariciar</string>
+    <string name="pet_stats">Vínculo %1$d · Energía %2$d</string>
 </resources>
