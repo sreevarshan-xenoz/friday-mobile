@@ -1081,6 +1081,9 @@
     <string name="ask_chat_sharing">Compartiendo</string>
     <string name="ask_chat_retry">Reintentar</string>
     <string name="ask_chat_default_question">¿De qué trata esto?</string>
+    <string name="ask_waiting_to_send">Esperando para enviar</string>
+    <string name="ask_not_sent_too_old">no enviada: demasiado antigua</string>
+    <string name="ask_outbox_full">Demasiadas preguntas esperando para enviar (máx. 5). Cancela una o espera a que se envíe.</string>
     <string name="ask_log_title">Respuestas recientes</string>
     <string name="ask_log_link_summary">Las preguntas y aprobaciones que respondió este teléfono</string>
     <string name="ask_log_summary">A qué dijo Sí o No este teléfono: las preguntas del equipo y las aprobaciones que pidió. Se guarda solo en este teléfono y nunca se envía.</string>

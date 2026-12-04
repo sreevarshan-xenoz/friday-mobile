@@ -322,6 +322,8 @@ class PhoneNotificationListener : NotificationListenerService() {
                 runCatching { replies.tick() }.onFailure { Log.w("PhoneNotifications", "reply tick failed", it) }
                 // Notifications that waited (the phone asleep, the computer away) go now.
                 worker.execute { sendWaiting() }
+                runCatching { dev.pocketdesk.android.ask.AskOutbox.tick(applicationContext) }
+                    .onFailure { Log.w("PhoneNotifications", "ask outbox tick failed", it) }
             },
             5,
             5,
@@ -1044,6 +1046,9 @@ class PhoneNotificationListener : NotificationListenerService() {
             if (now - answerConnectMs >= 60_000L) {
                 answerConnectMs = now
                 RustCore.connectToPeer(own.address, own.controlPort, dev.pocketdesk.android.HostStore.wanIdentity(this, own.address))
+                if (RustCore.controlPeer() != null) {
+                    dev.pocketdesk.android.ui.RedialSignals.notifyComputerResumed(own.address)
+                }
             }
         }
         // BB2: a computer that said the phone is not paired is not its own,
