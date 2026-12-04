@@ -29,6 +29,7 @@ object Asks {
     const val EXTRA_QUESTION = "question"
     const val EXTRA_EXPIRES = "expires_unix"
     const val EXTRA_APPROVE = "approve"
+    const val EXTRA_STOP = "stop"
 
     /** Take the questions waiting; [own] is the computer the phone works with. */
     fun take(context: Context, own: HostStore.Host?) {
@@ -89,7 +90,10 @@ object Asks {
     private fun keep(context: Context, ask: RustCore.AskQuestion, approval: ApproveRule.Approval?, now: Long) {
         // A pin makes a key; it is the phone's own to answer.
         if (approval?.pin == true) return
+        val stop = if (approval == null) HardStopRule.parse(ask.stop) else null
         val text = when {
+            approval == null && stop != null ->
+                HardStopRule.logSummary(context.getString(HardStopRule.labelRes(stop.kind)), stop, ask.question)
             approval == null -> ask.question
             approval.unlock -> context.getString(R.string.approve_unlock, approval.user)
             else -> context.getString(R.string.approve_admin, approval.service, approval.user) +
@@ -138,6 +142,7 @@ object Asks {
             // A plain question carries no approval: leave the key out, since a
             // key holding null still counts as present.
             .apply { ask.approve?.let { putExtra(EXTRA_APPROVE, it) } }
+            .apply { ask.stop?.let { putExtra(EXTRA_STOP, it) } }
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         val pending = PendingIntent.getActivity(
             context,
@@ -146,6 +151,12 @@ object Asks {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val title = context.getString(R.string.ask_from_computer, computer)
+        val stop = if (ask.approve == null) HardStopRule.parse(ask.stop) else null
+        val expandedText = if (stop != null) {
+            HardStopRule.notificationText(context.getString(HardStopRule.labelRes(stop.kind)), stop, ask.question)
+        } else {
+            ask.question
+        }
         val hidden = Notification.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_pocketdesk)
             .setContentTitle(title)
@@ -154,7 +165,7 @@ object Asks {
             .setSmallIcon(R.drawable.ic_stat_pocketdesk)
             .setContentTitle(title)
             .setContentText(ask.question)
-            .setStyle(Notification.BigTextStyle().bigText(ask.question))
+            .setStyle(Notification.BigTextStyle().bigText(expandedText))
             .setContentIntent(pending)
             .setVisibility(Notification.VISIBILITY_PRIVATE)
             .setPublicVersion(hidden)

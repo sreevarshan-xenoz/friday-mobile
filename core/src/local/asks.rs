@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use super::paths::{ASK_ANSWERS_DIR, ASKS_DIR};
-use crate::protocol::ask::{Answer, MAX_WAIT_SECS, clean_question, is_ask_id};
+use crate::protocol::ask::{Answer, MAX_WAIT_SECS, Stop, clean_question, is_ask_id};
 
 /// One question, until it is answered or `expires_unix`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -17,6 +17,9 @@ pub struct AskRequest {
     pub id: String,
     /// The question, cleaned ([`clean_question`]).
     pub question: String,
+    /// Optional structured hard-stop detail card (kind + masked/capped lines).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub stop: Option<Stop>,
     pub created_unix: u64,
     pub expires_unix: u64,
 }
@@ -37,6 +40,18 @@ pub fn request(
     wait_secs: u64,
     now_unix: u64,
 ) -> io::Result<AskRequest> {
+    request_with_stop(state_dir, question, None, wait_secs, now_unix)
+}
+
+/// Ask the server to put `question` with an optional hard-stop card `stop` to
+/// the phones for `wait_secs` (at most [`MAX_WAIT_SECS`]).
+pub fn request_with_stop(
+    state_dir: &Path,
+    question: &str,
+    stop: Option<Stop>,
+    wait_secs: u64,
+    now_unix: u64,
+) -> io::Result<AskRequest> {
     let Some(question) = clean_question(question) else {
         return Err(io::Error::new(io::ErrorKind::InvalidInput, "no question"));
     };
@@ -49,6 +64,7 @@ pub fn request(
     let request = AskRequest {
         id: uuid::Uuid::new_v4().to_string(),
         question,
+        stop: stop.map(Stop::cleaned),
         created_unix: now_unix,
         expires_unix: now_unix + wait_secs,
     };
@@ -63,15 +79,19 @@ pub fn take_all(state_dir: &Path, now_unix: u64) -> Vec<AskRequest> {
     let mut taken: Vec<AskRequest> = take_files(&state_dir.join(ASKS_DIR))
         .into_iter()
         .filter_map(|(stem, raw)| {
-            let request = serde_json::from_str::<AskRequest>(&raw).ok()?;
+            let mut request = serde_json::from_str::<AskRequest>(&raw).ok()?;
             let fresh = request.created_unix <= now_unix
                 && now_unix < request.expires_unix
                 && request.expires_unix - request.created_unix <= MAX_WAIT_SECS;
-            (fresh
+            let ok = fresh
                 && request.id == stem
                 && is_ask_id(&request.id)
-                && clean_question(&request.question).as_deref() == Some(request.question.as_str()))
-            .then_some(request)
+                && clean_question(&request.question).as_deref() == Some(request.question.as_str());
+            if !ok {
+                return None;
+            }
+            request.stop = request.stop.map(Stop::cleaned);
+            Some(request)
         })
         .collect();
     taken.sort_by_key(|r| r.created_unix);
@@ -205,6 +225,45 @@ mod tests {
         assert_eq!(take_answer(&dir, &asked.id), None);
         assert!(take_all(&dir, 1_001).is_empty(), "withdrawn");
         assert!(answer(&dir, "../x", Answer::Yes, "phone-a").is_err());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_hard_stop_is_cleaned_masked_and_kept_through_the_local_spool() {
+        use crate::protocol::ask::{MAX_STOP_LINE_CHARS, StopKind};
+
+        let dir = dir("stop");
+        let long = format!(
+            "--token ghp_{} {}",
+            "a".repeat(36),
+            "z".repeat(MAX_STOP_LINE_CHARS + 20)
+        );
+        let stop = Stop::new(StopKind::Install, [long.as_str(), "sudo apt install nginx"]);
+        let asked = request_with_stop(&dir, "Install nginx?", Some(stop), 60, 1_000).unwrap();
+        let kept = asked.stop.as_ref().unwrap();
+        assert_eq!(kept.kind, StopKind::Install);
+        assert!(!kept.details[0].contains("ghp_"));
+        assert!(kept.details[0].starts_with("--token *** "));
+        assert_eq!(kept.details[0].chars().count(), MAX_STOP_LINE_CHARS);
+        assert_eq!(kept.details[1], "sudo apt install nginx");
+        assert_eq!(take_all(&dir, 1_010), vec![asked]);
+
+        // Legacy spool files without `stop` still deserialize cleanly.
+        let legacy_id = "legacy-1";
+        let legacy_json = serde_json::json!({
+            "id": legacy_id,
+            "question": "Continue?",
+            "created_unix": 1_000,
+            "expires_unix": 1_060,
+        });
+        std::fs::write(
+            dir.join(ASKS_DIR).join(format!("{legacy_id}.json")),
+            legacy_json.to_string(),
+        )
+        .unwrap();
+        let taken = take_all(&dir, 1_010);
+        assert_eq!(taken.len(), 1);
+        assert_eq!(taken[0].stop, None);
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

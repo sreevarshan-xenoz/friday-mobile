@@ -16,12 +16,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -101,10 +103,15 @@ class AskActivity : ComponentActivity() {
         approval = ApproveRule.parse(approveJson)
         if (ApproveRule.malformed(approveJson)) return finish()
         val asked = approval
+        val stop = if (asked == null) HardStopRule.parse(intent.getStringExtra(Asks.EXTRA_STOP)) else null
         val computer = HostStore.shownName(this, host)
         logComputer = computer
         logWhat = if (asked == null) {
-            question
+            if (stop != null) {
+                HardStopRule.logSummary(getString(HardStopRule.labelRes(stop.kind)), stop, question)
+            } else {
+                question
+            }
         } else {
             val headline = when {
                 asked.pin -> getString(R.string.approve_pin, computer, asked.user)
@@ -125,6 +132,36 @@ class AskActivity : ComponentActivity() {
                         Text(stringResource(R.string.ask_from_computer, computer), style = MaterialTheme.typography.titleMedium)
                         if (asked == null) {
                             Text(question, style = MaterialTheme.typography.headlineSmall)
+                            if (stop != null) {
+                                val stopLabel = stringResource(HardStopRule.labelRes(stop.kind))
+                                val emptyDetails = stringResource(R.string.hard_stop_no_details)
+                                OutlinedCard(modifier = Modifier.fillMaxWidth()) {
+                                    Column(
+                                        modifier = Modifier.padding(16.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        Text(
+                                            stopLabel,
+                                            style = MaterialTheme.typography.titleSmall,
+                                            color = MaterialTheme.colorScheme.error,
+                                        )
+                                        val details = HardStopRule.renderDetails(stop)
+                                        if (details.isNotEmpty()) {
+                                            Text(
+                                                details,
+                                                fontFamily = FontFamily.Monospace,
+                                                style = MaterialTheme.typography.bodyMedium,
+                                            )
+                                        } else {
+                                            Text(
+                                                emptyDetails,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                         } else {
                             // What the signature covers, as the computer
                             // sent it: never the free words of the question.

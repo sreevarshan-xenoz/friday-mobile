@@ -73,9 +73,17 @@ async fn main_async() -> Result<()> {
             command,
         }) => std::process::exit(done::run(*pid, command, !*no_output, title.as_deref())),
         // BF3: before the log starts too, so a script reads only the answer.
-        Some(cli::Commands::Ask { wait, question }) => std::process::exit(
-            friday_mobile_server::asks::run_cli(&question.join(" "), *wait),
-        ),
+        Some(cli::Commands::Ask {
+            wait,
+            stop,
+            detail,
+            question,
+        }) => std::process::exit(friday_mobile_server::asks::run_cli_with_stop(
+            &question.join(" "),
+            *stop,
+            detail,
+            *wait,
+        )),
         _ => {}
     }
 

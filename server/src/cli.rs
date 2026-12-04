@@ -121,6 +121,12 @@ pub enum Commands {
         /// How long to wait for an answer, in seconds (1 to 3600)
         #[arg(long, default_value_t = friday_mobile_core::protocol::ask::DEFAULT_WAIT_SECS)]
         wait: u64,
+        /// Hard-stop kind for a structured card: spend, send, delete, or install
+        #[arg(long, value_name = "KIND", value_parser = parse_stop_kind)]
+        stop: Option<friday_mobile_core::protocol::ask::StopKind>,
+        /// Detail line for --stop (repeatable: amount/payee, recipient/subject, path/diff, package/command)
+        #[arg(long, value_name = "LINE", requires = "stop")]
+        detail: Vec<String>,
         /// The question; its words are joined with spaces. Options go
         /// before it: after it, they are words of the question
         #[arg(required = true, trailing_var_arg = true)]
@@ -525,6 +531,13 @@ pub fn parse_grant_secs(input: &str) -> Result<u64, String> {
     Ok(total)
 }
 
+/// Parse a hard-stop kind for `friday-mobile ask --stop`.
+pub fn parse_stop_kind(input: &str) -> Result<friday_mobile_core::protocol::ask::StopKind, String> {
+    friday_mobile_core::protocol::ask::StopKind::parse(input).ok_or_else(|| {
+        format!("unknown hard-stop kind '{input}' (expected spend, send, delete, or install)")
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::parse_grant_secs;
@@ -578,5 +591,53 @@ mod tests {
         for bad in ["", "15", "15x", "m", "1h-30m", "0s", "366d", "1w"] {
             assert!(parse_grant_secs(bad).is_err(), "must reject {bad:?}");
         }
+    }
+
+    #[test]
+    fn ask_parses_with_and_without_hard_stop() {
+        use clap::Parser;
+        use friday_mobile_core::protocol::ask::StopKind;
+
+        let plain = super::Cli::try_parse_from(["friday-mobile", "ask", "Deploy?"]).unwrap();
+        assert!(matches!(
+            plain.command,
+            Some(super::Commands::Ask {
+                stop: None,
+                ref detail,
+                ..
+            }) if detail.is_empty()
+        ));
+
+        let with_stop = super::Cli::try_parse_from([
+            "friday-mobile",
+            "ask",
+            "--stop",
+            "spend",
+            "--detail",
+            "Amount: $49.00",
+            "--detail",
+            "Payee: Acme Corp",
+            "Approve",
+            "payment?",
+        ])
+        .unwrap();
+        assert!(matches!(
+            with_stop.command,
+            Some(super::Commands::Ask {
+                stop: Some(StopKind::Spend),
+                ref detail,
+                ref question,
+                ..
+            }) if detail == &["Amount: $49.00", "Payee: Acme Corp"]
+                && question == &["Approve", "payment?"]
+        ));
+
+        assert!(
+            super::Cli::try_parse_from(["friday-mobile", "ask", "--detail", "x", "Go?"]).is_err()
+        );
+        assert!(
+            super::Cli::try_parse_from(["friday-mobile", "ask", "--stop", "unknown", "Go?"])
+                .is_err()
+        );
     }
 }

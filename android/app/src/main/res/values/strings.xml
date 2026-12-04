@@ -616,6 +616,11 @@
     <string name="ask_not_confirmed">Not confirmed: nothing was sent.</string>
     <string name="ask_sent">Answer sent</string>
     <string name="ask_not_sent">The answer was not sent: %1$s</string>
+    <string name="hard_stop_spend">Hard stop: Spending money</string>
+    <string name="hard_stop_send">Hard stop: Sending as you</string>
+    <string name="hard_stop_delete">Hard stop: Deleting or overwriting</string>
+    <string name="hard_stop_install">Hard stop: Installing or sudo</string>
+    <string name="hard_stop_no_details">No extra details provided.</string>
     <string name="settings_questions">Questions from the computer</string>
     <string name="settings_questions_summary">A question a script on the computer asks with pocketdesk ask comes as a notification, with no session open. No is one tap; Yes takes your fingerprint or screen lock. Keeps a link to your computer</string>
     <string name="approve_unlock">Unlock the screen for %1$s?</string>

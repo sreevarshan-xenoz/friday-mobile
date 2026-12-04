@@ -13,7 +13,9 @@ use std::time::Duration;
 use friday_mobile_core::error::Result;
 use friday_mobile_core::local::asks::{self, AskRequest};
 use friday_mobile_core::protocol::approve::{APPROVE_KEY, attestation_of, signature_of};
-use friday_mobile_core::protocol::ask::{ASK, ASK_ANSWER, Answer, answer_of, ask_body};
+use friday_mobile_core::protocol::ask::{
+    ASK, ASK_ANSWER, Answer, Stop, StopKind, answer_of, ask_body_with_stop,
+};
 use friday_mobile_core::protocol::kdeconnect::{DeviceSender, NetworkPacket, Plugin, TrustStore};
 use friday_mobile_core::protocol::permissions::Capability;
 
@@ -44,6 +46,17 @@ fn now_unix() -> u64 {
 /// time (or bad arguments, or no phone that may answer), 3 when the
 /// question could not be left for the server.
 pub fn run_cli(question: &str, wait_secs: u64) -> i32 {
+    run_cli_with_stop(question, None, &[], wait_secs)
+}
+
+/// `pocketdesk ask` with an optional structured hard-stop card (`stop_kind`
+/// + `details`).
+pub fn run_cli_with_stop(
+    question: &str,
+    stop_kind: Option<StopKind>,
+    details: &[String],
+    wait_secs: u64,
+) -> i32 {
     let dir = match crate::state::state_dir() {
         Ok(dir) => dir,
         Err(e) => {
@@ -62,7 +75,8 @@ pub fn run_cli(question: &str, wait_secs: u64) -> i32 {
         );
         return 2;
     }
-    let asked = match asks::request(&dir, question, wait_secs, now_unix()) {
+    let stop = stop_kind.map(|kind| Stop::new(kind, details));
+    let asked = match asks::request_with_stop(&dir, question, stop, wait_secs, now_unix()) {
         Ok(asked) => asked,
         Err(e) if e.kind() == std::io::ErrorKind::InvalidInput => {
             eprintln!("pocketdesk ask: {e}");
@@ -170,9 +184,10 @@ pub async fn run() {
             }
         }
         for (id, client, request) in sends {
-            let packet = NetworkPacket::new(ASK).with_body(ask_body(
+            let packet = NetworkPacket::new(ASK).with_body(ask_body_with_stop(
                 &request.id,
                 &request.question,
+                request.stop.as_ref(),
                 request.expires_unix,
                 now_unix(),
             ));
