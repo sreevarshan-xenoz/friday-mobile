@@ -232,6 +232,8 @@ object RustCore {
     private external fun nativeSendPanic(address: String, port: Int): String
     private external fun nativeSendFridayFeed(address: String, port: Int): String
     private external fun nativeSendFridayUndo(address: String, port: Int, id: String): String
+    private external fun nativeGetPet(address: String, port: Int): String
+    private external fun nativeTouchPet(address: String, port: Int): String
     private external fun nativeTakeLinks(): String
     private external fun nativeTakeCommands(): String
     private external fun nativeTakeDials(): String
@@ -1303,6 +1305,11 @@ object RustCore {
     /** Ask the computer to undo one entry from the "FRIDAY did" feed. */
     fun sendFridayUndo(address: String, port: Int, id: String): Result<String> =
         envelope(nativeSendFridayUndo(address, port, id))
+    /** The desktop pet's current look, or `{hidden: true}` when off or private. */
+    fun petLook(address: String, port: Int): Result<String> = envelope(nativeGetPet(address, port))
+
+    /** Pet the desktop pet via its normal touch path and return the updated look. */
+    fun petTouch(address: String, port: Int): Result<String> = envelope(nativeTouchPet(address, port))
 
     /** Each computer's last word on whether it is in use (N7), by "address:port". */
     fun inUseAnswers(): Map<String, dev.pocketdesk.android.notify.ToastWhere.Answer> =

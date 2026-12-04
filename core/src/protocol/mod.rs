@@ -22,6 +22,7 @@ pub mod notification_action;
 pub mod partials;
 pub mod peek;
 pub mod permissions;
+pub mod pet;
 pub mod phone_action;
 pub mod phone_camera;
 pub mod phone_files;
