@@ -590,6 +590,7 @@ pub async fn connect_to_peer(
             Internet(String),
         }
 
+        #[allow(clippy::type_complexity)]
         let mut candidates: Vec<(
             Road,
             BoxDialFn<
@@ -2994,10 +2995,8 @@ pub async fn connect_streaming_race(
     };
     *crate::SESSION_STATUS.lock().unwrap() = SessionStatus::Connecting;
 
-    let preferred = last_good_road(&address).or_else(|| {
-        // From away (the control link is by the internet road) home is a long shot.
-        None
-    });
+    // From away (the control link is by the internet road) home is a long shot.
+    let preferred = last_good_road(&address);
     let preferred = if preferred.is_some() {
         preferred
     } else if crate::link::home_unreachable(&address).await {
@@ -3008,6 +3007,7 @@ pub async fn connect_streaming_race(
 
     let home_addr = address.clone();
     let wan_addr = address.clone();
+    #[allow(clippy::type_complexity)]
     let candidates: Vec<(
         Road,
         BoxDialFn<'_, (Dialed, Option<friday_mobile_core::streaming::IrohDial>), DialFailed>,
@@ -3231,6 +3231,7 @@ pub(crate) async fn dial_internet_control_parts(
 /// The control channel over the internet road (T10a): dial the computer's
 /// iroh endpoint as this phone's own iroh key, open the one stream, and run
 /// the same handshake as at home. `use_relays` is false only in tests.
+#[cfg(test)]
 pub(crate) async fn dial_internet_control(
     target: &WanTarget,
     identity: &friday_mobile_core::protocol::kdeconnect::DeviceIdentity,
