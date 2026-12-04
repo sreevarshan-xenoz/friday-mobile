@@ -1390,6 +1390,17 @@
         <item quantity="one">%1$d ஒப்புதல் தவறியது</item>
         <item quantity="other">%1$d ஒப்புதல்கள் தவறின</item>
     </plurals>
+    <plurals name="away_actions">
+        <item quantity="one">FRIDAY செய்த %1$d செயல்</item>
+        <item quantity="other">FRIDAY செய்த %1$d செயல்கள்</item>
+    </plurals>
+    <string name="walk_away_text">%1$s ஐ விட்டுச் சென்றீர்கள்: %2$s</string>
+    <plurals name="walk_away_agents">
+        <item quantity="one">%1$d முகவர் இன்னும் இயங்குகிறது</item>
+        <item quantity="other">%1$d முகவர்கள் இன்னும் இயங்குகின்றன</item>
+    </plurals>
+    <string name="walk_away_screen_locked">திரை பூட்டப்பட்டது</string>
+    <string name="walk_away_screen_unlocked">திரை திறந்துள்ளது</string>
     <string name="card_friday_did">FRIDAY செய்தவை</string>
     <string name="friday_feed_title">%1$s இல் FRIDAY செய்தவை</string>
     <string name="friday_feed_loading">%1$s இடம் கேட்கிறது…</string>

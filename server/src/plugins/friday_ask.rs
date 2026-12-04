@@ -8,9 +8,10 @@ use dashmap::DashSet;
 use friday_mobile_core::error::Result;
 use friday_mobile_core::protocol::friday_ask::{
     AWAY_SUMMARY, AWAY_SUMMARY_REPLY, FRIDAY_ACK, FRIDAY_ANSWER, FRIDAY_ASK, FRIDAY_FEED,
-    FRIDAY_FEED_REPLY, FRIDAY_PANIC, FRIDAY_UNDO, FRIDAY_UNDO_REPLY, answer_error_body,
-    answer_ok_body, ask_of, away_summary_reply_body, feed_error_body, feed_reply_from_ctl, id_of,
-    request_text, undo_reply_body, with_id,
+    FRIDAY_FEED_REPLY, FRIDAY_PANIC, FRIDAY_UNDO, FRIDAY_UNDO_REPLY, WALK_AWAY, WALK_AWAY_REPLY,
+    answer_error_body, answer_ok_body, ask_of, away_summary_reply_body, feed_error_body,
+    feed_reply_from_ctl, id_of, request_text, undo_reply_body, walk_away_off_body,
+    walk_away_reply_body, with_actions_done, with_id,
 };
 use friday_mobile_core::protocol::kdeconnect::{DeviceSender, NetworkPacket, Plugin};
 use std::collections::HashMap;
@@ -196,6 +197,45 @@ pub async fn run_goal(
 
 const FEED_TIMEOUT: Duration = Duration::from_secs(10);
 const UNDO_TIMEOUT: Duration = Duration::from_secs(15);
+const PRESENCE_TIMEOUT: Duration = Duration::from_secs(5);
+
+/// Ask `friday-ctl undo-feed count <since_unix> --json` how many autonomous
+/// actions completed since `since_unix`. Returns 0 on any error or when off.
+pub async fn run_arrive_count(binary: &Path, since_unix: u64) -> usize {
+    if since_unix == 0 {
+        return 0;
+    }
+    let since = since_unix.to_string();
+    match run_ctl_output(
+        binary,
+        &["undo-feed", "count", &since, "--json"],
+        PRESENCE_TIMEOUT,
+        None,
+    )
+    .await
+    {
+        Ok((Some(0), stdout, _)) => parse_last_json(&stdout)
+            .and_then(|v| v.get("count").and_then(|c| c.as_u64()))
+            .unwrap_or(0) as usize,
+        _ => 0,
+    }
+}
+
+/// Ask `friday-ctl walk-away --json` how many agent runs are going right now,
+/// pairing it with `screen_locked` if known.
+pub async fn run_walk_away(binary: &Path, screen_locked: Option<bool>) -> serde_json::Value {
+    match run_ctl_output(binary, &["walk-away", "--json"], PRESENCE_TIMEOUT, None).await {
+        Ok((Some(0), stdout, _)) => match parse_last_json(&stdout) {
+            Some(v) if v.get("off").and_then(|b| b.as_bool()) == Some(true) => walk_away_off_body(),
+            Some(v) => match v.get("agents_running").and_then(|n| n.as_u64()) {
+                Some(n) => walk_away_reply_body(n as usize, screen_locked),
+                None => walk_away_off_body(),
+            },
+            None => walk_away_off_body(),
+        },
+        _ => walk_away_off_body(),
+    }
+}
 
 fn parse_last_json(stdout: &[u8]) -> Option<serde_json::Value> {
     String::from_utf8_lossy(stdout)
@@ -351,6 +391,13 @@ pub async fn answer_denied(packet: &NetworkPacket, sender: &dyn DeviceSender) {
                 )),
             )
             .await;
+    } else if packet.packet_type == WALK_AWAY {
+        let _ = sender
+            .send_packet(
+                &NetworkPacket::new(WALK_AWAY_REPLY)
+                    .with_body(answer_error_body("not_allowed", None)),
+            )
+            .await;
     }
 }
 
@@ -383,6 +430,7 @@ impl Plugin for FridayAskPlugin {
             AWAY_SUMMARY,
             FRIDAY_FEED,
             FRIDAY_UNDO,
+            WALK_AWAY,
         ]
     }
 
@@ -392,6 +440,7 @@ impl Plugin for FridayAskPlugin {
             AWAY_SUMMARY_REPLY,
             FRIDAY_FEED_REPLY,
             FRIDAY_UNDO_REPLY,
+            WALK_AWAY_REPLY,
         ]
     }
 
@@ -440,15 +489,37 @@ impl Plugin for FridayAskPlugin {
             // Counts only. Alerts and PAM approval requests are not kept for a
             // phone that was away (a missed alert is dropped, an approval times
             // out), so those two are always 0.
+            let since_unix = packet
+                .body
+                .get("since_unix")
+                .and_then(|v| v.as_u64())
+                .unwrap_or(0);
+            let actions_done = match (since_unix > 0, find_friday_ctl()) {
+                (true, Some(ctl)) => run_arrive_count(&ctl, since_unix).await,
+                _ => 0,
+            };
             let now = Instant::now();
-            let body = away_summary_reply_body(
-                UNACKED.count(sender.device_id(), now),
-                0,
-                crate::asks::waiting_count(),
-                0,
+            let body = with_actions_done(
+                away_summary_reply_body(
+                    UNACKED.count(sender.device_id(), now),
+                    0,
+                    crate::asks::waiting_count(),
+                    0,
+                ),
+                actions_done,
             );
             return sender
                 .send_packet(&NetworkPacket::new(AWAY_SUMMARY_REPLY).with_body(body))
+                .await;
+        }
+        if packet.packet_type == WALK_AWAY {
+            let locked = crate::privacy::session_locked();
+            let body = match find_friday_ctl() {
+                Some(ctl) => run_walk_away(&ctl, locked).await,
+                None => walk_away_off_body(),
+            };
+            return sender
+                .send_packet(&NetworkPacket::new(WALK_AWAY_REPLY).with_body(body))
                 .await;
         }
         if packet.packet_type == FRIDAY_ACK {
@@ -948,6 +1019,7 @@ fi
         assert_eq!(capability_for(AWAY_SUMMARY), Some(Capability::FridayAsk));
         assert_eq!(capability_for(FRIDAY_FEED), Some(Capability::FridayAsk));
         assert_eq!(capability_for(FRIDAY_UNDO), Some(Capability::FridayAsk));
+        assert_eq!(capability_for(WALK_AWAY), Some(Capability::FridayAsk));
     }
 
     #[tokio::test]
@@ -1021,6 +1093,61 @@ fi
         let cant = run_undo(&ctl, "missing").await;
         assert_eq!(cant["ok"], false);
         assert_eq!(cant["error"], "changed");
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn fake_friday_ctl_serves_arrive_count_and_walk_away() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let dir = std::env::temp_dir().join(format!("fm-presence-ctl-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let ctl = dir.join("friday-ctl");
+        std::fs::write(
+            &ctl,
+            r#"#!/bin/sh
+if [ "$1" = "undo-feed" ] && [ "$2" = "count" ] && [ "$3" = "100" ]; then
+    echo '{"count":4}'
+    exit 0
+elif [ "$1" = "walk-away" ]; then
+    echo '{"agents_running":2}'
+    exit 0
+else
+    exit 1
+fi
+"#,
+        )
+        .unwrap();
+        std::fs::set_permissions(&ctl, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+        assert_eq!(run_arrive_count(&ctl, 100).await, 4);
+        assert_eq!(run_arrive_count(&ctl, 0).await, 0);
+        assert_eq!(
+            run_walk_away(&ctl, None).await,
+            serde_json::json!({ "agents_running": 2 })
+        );
+        assert_eq!(
+            run_walk_away(&ctl, Some(true)).await,
+            serde_json::json!({ "agents_running": 2, "screen_locked": true })
+        );
+
+        let off = dir.join("friday-ctl-off");
+        std::fs::write(&off, "#!/bin/sh\necho '{\"off\":true}'\n").unwrap();
+        std::fs::set_permissions(&off, std::fs::Permissions::from_mode(0o755)).unwrap();
+        assert_eq!(run_walk_away(&off, Some(true)).await, walk_away_off_body());
+
+        let sent = Arc::new(Mutex::new(Vec::new()));
+        let sender = MockSender {
+            device_id: "phone-walk-denied".to_string(),
+            sent: sent.clone(),
+        };
+        answer_denied(&NetworkPacket::new(WALK_AWAY), &sender).await;
+        let got = sent.lock().await;
+        assert_eq!(got[0].packet_type, WALK_AWAY_REPLY);
+        assert_eq!(got[0].body["error"], "not_allowed");
 
         let _ = std::fs::remove_dir_all(&dir);
     }

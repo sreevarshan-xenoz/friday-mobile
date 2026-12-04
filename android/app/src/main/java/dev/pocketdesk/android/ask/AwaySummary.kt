@@ -29,6 +29,9 @@ object AwaySummary {
     /** The counts the Home card shows, or null for no card. */
     val card = mutableStateOf<AwaySummaryRule.Counts?>(null)
 
+    /** Which peer (`address`, `controlPort`) the visible card came from. */
+    val cardPeer = mutableStateOf<Pair<String, Int>?>(null)
+
     /** Called from the notification listener's tick with the computer the phone works with. */
     fun tick(ctx: Context, own: HostStore.Host?) {
         if (own == null || RustCore.controlPeer() != (own.address to own.controlPort)) return
@@ -43,6 +46,7 @@ object AwaySummary {
             .getOrNull()?.let(AwaySummaryRule::parse) ?: return
         val text = text(app, counts) ?: return
         card.value = counts
+        cardPeer.value = own.address to own.controlPort
         notify(app, text)
     }
 
@@ -57,6 +61,7 @@ object AwaySummary {
                     AwaySummaryRule.Kind.ALERTS -> R.plurals.away_alerts
                     AwaySummaryRule.Kind.ASKS -> R.plurals.away_asks
                     AwaySummaryRule.Kind.APPROVALS -> R.plurals.away_approvals
+                    AwaySummaryRule.Kind.ACTIONS -> R.plurals.away_actions
                 }
                 res.getQuantityString(plural, n, n)
             },
@@ -103,6 +108,7 @@ object AwaySummary {
     /** The card was dismissed. */
     fun dismiss(ctx: Context) {
         card.value = null
+        cardPeer.value = null
         runCatching { ctx.getSystemService(NotificationManager::class.java)?.cancel(NOTIFICATION_ID) }
     }
 }

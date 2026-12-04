@@ -241,7 +241,9 @@ pub fn capability_for(packet_type: &str) -> Option<Capability> {
         // The phone has stored an answer: the computer can forget it.
         crate::protocol::friday_ask::FRIDAY_ACK => Capability::FridayAsk,
         // What waited while the phone was away: counts only.
-        crate::protocol::friday_ask::AWAY_SUMMARY => Capability::FridayAsk,
+        crate::protocol::friday_ask::AWAY_SUMMARY
+        // Active agent count and lock state for the walk-away card.
+        | crate::protocol::friday_ask::WALK_AWAY => Capability::FridayAsk,
         // Latest autonomous actions feed and file undo from the phone.
         crate::protocol::friday_ask::FRIDAY_FEED
         | crate::protocol::friday_ask::FRIDAY_UNDO => Capability::FridayAsk,

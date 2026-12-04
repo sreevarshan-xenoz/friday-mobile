@@ -6,8 +6,8 @@ use std::time::Duration;
 
 use friday_mobile_core::protocol::friday_ask::{
     AWAY_SUMMARY, AWAY_SUMMARY_REPLY, FRIDAY_ACK, FRIDAY_ANSWER, FRIDAY_ASK, FRIDAY_FEED,
-    FRIDAY_FEED_REPLY, FRIDAY_PANIC, FRIDAY_UNDO, FRIDAY_UNDO_REPLY, answer_of, ask_body,
-    away_summary_body, clean_question, clean_text, id_of, undo_body, with_id,
+    FRIDAY_FEED_REPLY, FRIDAY_PANIC, FRIDAY_UNDO, FRIDAY_UNDO_REPLY, WALK_AWAY, WALK_AWAY_REPLY,
+    answer_of, ask_body, away_summary_body, clean_question, clean_text, id_of, undo_body, with_id,
 };
 use friday_mobile_core::protocol::kdeconnect::NetworkPacket;
 
@@ -92,6 +92,16 @@ pub async fn send_away_summary(
 ) -> Result<String, String> {
     let packet = NetworkPacket::new(AWAY_SUMMARY).with_body(away_summary_body(since_unix));
     crate::api::query_peer(&address, port, &packet, AWAY_SUMMARY_REPLY, AWAY_WITHIN)
+        .await
+        .map(|body| body.to_string())
+}
+
+const WALK_AWAY_WITHIN: Duration = Duration::from_secs(5);
+
+/// Ask the computer how many agent runs are going right now (and screen lock state if known).
+pub async fn send_walk_away(address: String, port: u16) -> Result<String, String> {
+    let packet = NetworkPacket::new(WALK_AWAY).with_body(serde_json::json!({}));
+    crate::api::query_peer(&address, port, &packet, WALK_AWAY_REPLY, WALK_AWAY_WITHIN)
         .await
         .map(|body| body.to_string())
 }

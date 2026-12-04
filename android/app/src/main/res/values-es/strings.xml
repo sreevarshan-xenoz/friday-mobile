@@ -1406,6 +1406,19 @@
         <item quantity="many">%1$d aprobaciones perdidas</item>
         <item quantity="other">%1$d aprobaciones perdidas</item>
     </plurals>
+    <plurals name="away_actions">
+        <item quantity="one">%1$d cosa que hizo FRIDAY</item>
+        <item quantity="many">%1$d cosas que hizo FRIDAY</item>
+        <item quantity="other">%1$d cosas que hizo FRIDAY</item>
+    </plurals>
+    <string name="walk_away_text">Dejaste %1$s: %2$s</string>
+    <plurals name="walk_away_agents">
+        <item quantity="one">%1$d agente sigue ejecutándose</item>
+        <item quantity="many">%1$d agentes siguen ejecutándose</item>
+        <item quantity="other">%1$d agentes siguen ejecutándose</item>
+    </plurals>
+    <string name="walk_away_screen_locked">pantalla bloqueada</string>
+    <string name="walk_away_screen_unlocked">pantalla desbloqueada</string>
     <string name="card_friday_did">Qué hizo FRIDAY</string>
     <string name="friday_feed_title">Qué hizo FRIDAY en %1$s</string>
     <string name="friday_feed_loading">Preguntando a %1$s…</string>

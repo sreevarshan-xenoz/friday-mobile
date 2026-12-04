@@ -1421,6 +1421,17 @@
         <item quantity="one">%1$d approval missed</item>
         <item quantity="other">%1$d approvals missed</item>
     </plurals>
+    <plurals name="away_actions">
+        <item quantity="one">%1$d thing FRIDAY did</item>
+        <item quantity="other">%1$d things FRIDAY did</item>
+    </plurals>
+    <string name="walk_away_text">You left %1$s: %2$s</string>
+    <plurals name="walk_away_agents">
+        <item quantity="one">%1$d agent still running</item>
+        <item quantity="other">%1$d agents still running</item>
+    </plurals>
+    <string name="walk_away_screen_locked">screen locked</string>
+    <string name="walk_away_screen_unlocked">screen unlocked</string>
     <string name="card_friday_did">What FRIDAY did</string>
     <string name="friday_feed_title">What FRIDAY did on %1$s</string>
     <string name="friday_feed_loading">Asking %1$s…</string>
