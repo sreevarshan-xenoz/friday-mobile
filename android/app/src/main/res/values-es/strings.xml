@@ -135,6 +135,7 @@
     <string name="mode_change">Cambiar el modo de entrada</string>
     <string name="ring_pc">Hacer sonar el equipo</string>
     <string name="paired">Emparejado ✓</string>
+    <string name="paired_tap_connect">Emparejado. Toca Conectar para ver la pantalla.</string>
     <string name="privacy_error">Privacidad: %1$s</string>
     <string name="view_only_error">Solo lectura: %1$s</string>
     <string name="full_quality_on">Calidad máxima: activado</string>

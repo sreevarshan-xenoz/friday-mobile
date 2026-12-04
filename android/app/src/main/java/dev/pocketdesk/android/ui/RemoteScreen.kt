@@ -88,6 +88,7 @@ import dev.pocketdesk.android.automation.PhoneEventBroadcast
 import dev.pocketdesk.android.automation.SessionTell
 import dev.pocketdesk.android.bridge.RustCore
 import dev.pocketdesk.android.media.PhoneMediaEffect
+import dev.pocketdesk.android.pair.AfterPairing
 import dev.pocketdesk.android.service.SessionForegroundService
 import dev.pocketdesk.android.status.BatteryEffect
 import dev.pocketdesk.android.stream.DesktopAudio
@@ -131,6 +132,7 @@ fun RemoteScreen(
     inPictureInPicture: Boolean = false,
     // U2: bumped when the session notification's Lock asks for the question.
     askLock: Int = 0,
+    onPairedExit: () -> Unit = {},
     onExit: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -416,6 +418,7 @@ fun RemoteScreen(
     // Tier-2 #11b: PIN pairing state. Unpaired sessions open the sheet —
     // with pairing enforced, the control channel only answers the handshake.
     var pairedServerId by remember(address) { mutableStateOf(HostStore.pairedDesktopId(context, address)) }
+    var pairedInSession by remember(address) { mutableStateOf(false) }
     var showPairing by remember { mutableStateOf(false) }
     var pairingMessage by remember { mutableStateOf<String?>(null) }
     // Tier-3 #16: desktop audio control sheet (volume/mute/output routing).
@@ -669,20 +672,29 @@ fun RemoteScreen(
         if (!windowFocused) releaseGamepad()
     }
 
+    // One rebuild at a time: a newer trigger (auto-retry, the network
+    // changing, Retry) replaces one still stopping the old stream.
+    var retryJob by remember { mutableStateOf<Job?>(null) }
+
     LaunchedEffect(address) {
+        val wasUnpaired = pairedServerId == null
         val serverId = withContext(Dispatchers.IO) { RustCore.checkPairResult(1L) }
         if (serverId != null) {
             pairedServerId = serverId
             HostStore.savePairedDesktop(context, address, serverId)
             HostStore.keep(context, HostStore.Host(address, port, controlPort))
+            if (wasUnpaired && AfterPairing.nextAfterPairing() == AfterPairing.Next.RETURN_TO_HOME) {
+                pairedInSession = true
+                dev.pocketdesk.android.Prefs.markIntroducePending(context, address)
+                retryJob?.cancel()
+                showStream = false
+                onPairedExit()
+            }
         } else if (pairedServerId == null) {
             showPairing = true
         }
     }
 
-    // One rebuild at a time: a newer trigger (auto-retry, the network
-    // changing, Retry, pairing) replaces one still stopping the old stream.
-    var retryJob by remember { mutableStateOf<Job?>(null) }
     fun retryStream() {
         showStream = false
         streamStatus = StreamStatus.Connecting
@@ -721,7 +733,13 @@ fun RemoteScreen(
     LaunchedEffect(streamStatus) {
         reconnectInS = null
         val s = streamStatus
-        if (s !is StreamStatus.Down || !Prefs.autoReconnect(context) || !AutoReconnect.retryable(s.reason)) {
+        if (s !is StreamStatus.Down ||
+            !AfterPairing.shouldAutoRetryStream(
+                pairedInSession = pairedInSession,
+                autoReconnect = Prefs.autoReconnect(context),
+                retryable = AutoReconnect.retryable(s.reason),
+            )
+        ) {
             return@LaunchedEffect
         }
         val now = SystemClock.elapsedRealtime()
@@ -776,8 +794,11 @@ fun RemoteScreen(
             seenSeq = event.seq
             val s = statusNow.value
             val retryable = s is StreamStatus.Down &&
-                Prefs.autoReconnect(context) &&
-                AutoReconnect.retryable(s.reason)
+                AfterPairing.shouldAutoRetryStream(
+                    pairedInSession = pairedInSession,
+                    autoReconnect = Prefs.autoReconnect(context),
+                    retryable = AutoReconnect.retryable(s.reason),
+                )
             val now = SystemClock.elapsedRealtime()
             if (RedialPolicy.shouldRedialStream(
                     reason = event.reason,
@@ -1721,17 +1742,24 @@ fun RemoteScreen(
             address = address,
             controlPort = controlPort,
             message = pairingMessage,
-            onDismiss = { showPairing = false },
+            onDismiss = {
+                showPairing = false
+                if (pairedInSession && AfterPairing.nextAfterPairing() == AfterPairing.Next.RETURN_TO_HOME) {
+                    onPairedExit()
+                }
+            },
             onPaired = { serverId ->
                 pairedServerId = serverId
+                pairedInSession = true
                 HostStore.savePairedDesktop(context, address, serverId)
                 // A computer reached from discovery is saved once paired.
                 HostStore.keep(context, HostStore.Host(address, port, controlPort))
                 // Ecosystem phase 4: Home offers its other computers next.
                 dev.pocketdesk.android.Prefs.markIntroducePending(context, address)
-                // Paired from the "turned the session down" card: the
-                // refused stream comes back without a tap on Retry.
-                if (streamStatus is StreamStatus.Down) retryStream()
+                // Do not start or retry a screen session by itself after pairing:
+                // stop any stream attempt and return to Home once the sheet closes.
+                retryJob?.cancel()
+                showStream = false
             },
         )
     }
