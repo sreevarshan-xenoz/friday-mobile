@@ -601,6 +601,11 @@
     <string name="ask_not_confirmed">உறுதிப்படுத்தவில்லை: எதுவும் அனுப்பப்படவில்லை.</string>
     <string name="ask_sent">பதில் அனுப்பப்பட்டது</string>
     <string name="ask_not_sent">பதில் அனுப்பப்படவில்லை: %1$s</string>
+    <string name="hard_stop_spend">கட்டாய நிறுத்தம்: பணம் செலவழித்தல்</string>
+    <string name="hard_stop_send">கட்டாய நிறுத்தம்: உங்கள் பெயரில் அனுப்புதல்</string>
+    <string name="hard_stop_delete">கட்டாய நிறுத்தம்: நீக்குதல் அல்லது மேலெழுதுதல்</string>
+    <string name="hard_stop_install">கட்டாய நிறுத்தம்: நிறுவுதல் அல்லது sudo</string>
+    <string name="hard_stop_no_details">கூடுதல் விவரங்கள் எதுவும் வழங்கப்படவில்லை.</string>
     <string name="settings_questions">கணினியிலிருந்து கேள்விகள்</string>
     <string name="settings_questions_summary">கணினியில் உள்ள ஸ்கிரிப்ட் pocketdesk ask மூலம் கேட்கும் கேள்வி, அமர்வு திறக்காமலேயே அறிவிப்பாக வரும். இல்லை என்பது ஒரு தட்டல்; ஆம் என்பதற்கு உங்கள் கைரேகை அல்லது திரைப் பூட்டு தேவை. உங்கள் கணினியுடன் இணைப்பை வைத்திருக்கும்</string>
     <string name="approve_unlock">%1$s க்கான திரையைத் திறக்கவா?</string>

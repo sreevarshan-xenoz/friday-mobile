@@ -12,7 +12,7 @@ use std::collections::VecDeque;
 use std::sync::Mutex;
 
 use friday_mobile_core::protocol::approve::approval_of;
-use friday_mobile_core::protocol::ask::{question_of, wait_secs_of};
+use friday_mobile_core::protocol::ask::{question_of, stop_of, wait_secs_of};
 
 /// How many questions wait for the app at most.
 const MAX_WAITING: usize = 8;
@@ -76,6 +76,11 @@ fn receive_at(
             }
         },
     };
+    let stop = if approve.is_none() {
+        stop_of(body)
+    } else {
+        None
+    };
     let expires_unix = wait_secs_of(body).map_or(expires_unix, |wait| now_unix + wait);
     let mut waiting = WAITING.lock().unwrap_or_else(|e| e.into_inner());
     // The computer puts a question again to a phone that links again.
@@ -91,6 +96,9 @@ fn receive_at(
     });
     if let Some(approve) = approve {
         kept["approve"] = approve;
+    }
+    if let Some(stop) = stop {
+        kept["stop"] = serde_json::json!(stop);
     }
     waiting.push_back(kept);
     while waiting.len() > MAX_WAITING {
@@ -196,5 +204,57 @@ mod tests {
         assert_eq!(waiting[0]["id"], "p-1");
         assert_eq!(waiting[0]["approve"]["computer"], pinned.as_str());
         assert_eq!(waiting[0]["expires_unix"], 5_020);
+    }
+
+    #[tokio::test]
+    async fn a_hard_stop_is_kept_masked_and_capped_or_ignored_when_unknown() {
+        let _globals = crate::api::TRANSFER_TEST_LOCK.lock().await;
+        forget();
+        let oversize = "x".repeat(friday_mobile_core::protocol::ask::MAX_STOP_LINE_CHARS + 25);
+        receive_at(
+            &serde_json::json!({
+                "id": "s-1",
+                "question": "Send email?",
+                "expires_unix": 1_020,
+                "wait_secs": 30,
+                "stop": {
+                    "kind": "send",
+                    "details": [
+                        "Recipient: alice@example.com",
+                        "Subject: API_KEY=sk-proj-abcdefghijklmnopqrstuvwxyz1234",
+                        oversize,
+                    ]
+                }
+            }),
+            "192.0.2.7",
+            1716,
+            5_000,
+            None,
+        );
+        receive_at(
+            &serde_json::json!({
+                "id": "s-2",
+                "question": "Future stop?",
+                "expires_unix": 1_020,
+                "wait_secs": 30,
+                "stop": { "kind": "future_kind", "details": ["x"] }
+            }),
+            "192.0.2.7",
+            1716,
+            5_000,
+            None,
+        );
+        let waiting: serde_json::Value = serde_json::from_str(&take_json()).unwrap();
+        let arr = waiting.as_array().unwrap();
+        assert_eq!(arr.len(), 2);
+        assert_eq!(arr[0]["stop"]["kind"], "send");
+        let details = arr[0]["stop"]["details"].as_array().unwrap();
+        assert_eq!(details[0], "Recipient: alice@example.com");
+        assert_eq!(details[1], "Subject: API_KEY=***");
+        assert_eq!(
+            details[2].as_str().unwrap().chars().count(),
+            friday_mobile_core::protocol::ask::MAX_STOP_LINE_CHARS
+        );
+        assert!(arr[1].get("stop").is_none());
     }
 }

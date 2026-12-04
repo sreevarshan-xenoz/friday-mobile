@@ -608,6 +608,11 @@
     <string name="ask_not_confirmed">Sin confirmar: no se envió nada.</string>
     <string name="ask_sent">Respuesta enviada</string>
     <string name="ask_not_sent">No se envió la respuesta: %1$s</string>
+    <string name="hard_stop_spend">Parada crítica: Gasto de dinero</string>
+    <string name="hard_stop_send">Parada crítica: Envío en tu nombre</string>
+    <string name="hard_stop_delete">Parada crítica: Eliminación o sobrescritura</string>
+    <string name="hard_stop_install">Parada crítica: Instalación o sudo</string>
+    <string name="hard_stop_no_details">No se proporcionaron más detalles.</string>
     <string name="settings_questions">Preguntas del equipo</string>
     <string name="settings_questions_summary">Una pregunta que un script del equipo hace con pocketdesk ask llega como notificación, sin sesión abierta. Responder No es un solo toque; Sí requiere tu huella o el bloqueo de pantalla. Mantiene un enlace con tu equipo</string>
     <string name="approve_unlock">¿Desbloquear la pantalla de %1$s?</string>

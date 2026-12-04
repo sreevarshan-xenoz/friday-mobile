@@ -1431,24 +1431,15 @@ object RustCore {
         val expiresUnix: Long,
         /** An approval request's fields as JSON (approve with my phone), or null for a plain question. */
         val approve: String? = null,
+        /** A hard-stop card's fields as JSON (kind + detail lines), or null for a plain question. */
+        val stop: String? = null,
     )
 
     /** The questions waiting (BF3), taken. */
     fun takeAsks(): List<AskQuestion> =
-        runCatching {
-            val array = org.json.JSONArray(envelope(nativeTakeAsks()).getOrDefault("[]"))
-            (0 until array.length()).map { i ->
-                val a = array.getJSONObject(i)
-                AskQuestion(
-                    a.getString("host"),
-                    a.getInt("port"),
-                    a.getString("id"),
-                    a.getString("question"),
-                    a.getLong("expires_unix"),
-                    a.optJSONObject("approve")?.toString(),
-                )
-            }
-        }.getOrDefault(emptyList())
+        dev.pocketdesk.android.ask.HardStopRule
+            .parsePayloads(envelope(nativeTakeAsks()).getOrDefault("[]"))
+            .map { AskQuestion(it.host, it.port, it.id, it.question, it.expiresUnix, it.approve, it.stop) }
 
     /** A screenshot or a lock the computer at [host]:[port] asked for (O2). */
     data class PhoneActionAsk(
