@@ -42,6 +42,8 @@ object RedialSignals {
 
     fun notifyComputerResumed(address: String? = null) {
         mutable.value = Event(nextSeq.incrementAndGet(), Reason.RESUME, address)
+        // The link is back: the walk-away card need not wait for the next 60 s retry.
+        dev.pocketdesk.android.ask.WalkAway.linkBack(address)
     }
 }
 
@@ -55,6 +57,13 @@ object RedialPolicy {
 
     /** Cooldown before cancelling an in-flight dial on a network switch. */
     const val NETWORK_CONNECTING_COOLDOWN_MS = 1_000L
+
+    /**
+     * A redial just started for this host absorbs any other trigger this soon
+     * (a network change and the control link coming back land ~70 ms apart),
+     * so only one dial runs.
+     */
+    const val REDIAL_ABSORB_MS = 1_000L
 
     /**
      * Whether a screen-streaming session at [targetAddress] should redial right
@@ -78,12 +87,12 @@ object RedialPolicy {
                 isUp && !isQuiet -> elapsed >= NETWORK_LIVE_COOLDOWN_MS
                 isConnecting -> elapsed >= NETWORK_CONNECTING_COOLDOWN_MS
                 isUp -> true
-                else -> retryable
+                else -> retryable && elapsed >= REDIAL_ABSORB_MS
             }
             RedialSignals.Reason.UNLOCK, RedialSignals.Reason.RESUME -> when {
-                isUp && isQuiet -> true
+                isUp && isQuiet -> elapsed >= REDIAL_ABSORB_MS
                 isUp || isConnecting -> false
-                else -> retryable
+                else -> retryable && elapsed >= REDIAL_ABSORB_MS
             }
         }
     }
@@ -108,10 +117,10 @@ object RedialPolicy {
             RedialSignals.Reason.NETWORK -> when {
                 isReadyOrWaiting -> elapsed >= NETWORK_LIVE_COOLDOWN_MS
                 isConnecting -> elapsed >= NETWORK_CONNECTING_COOLDOWN_MS
-                else -> retryable
+                else -> retryable && elapsed >= REDIAL_ABSORB_MS
             }
             RedialSignals.Reason.UNLOCK, RedialSignals.Reason.RESUME ->
-                !isReadyOrWaiting && !isConnecting && retryable
+                !isReadyOrWaiting && !isConnecting && retryable && elapsed >= REDIAL_ABSORB_MS
         }
     }
 }

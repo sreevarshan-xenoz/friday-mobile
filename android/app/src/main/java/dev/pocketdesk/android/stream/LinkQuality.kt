@@ -10,7 +10,7 @@ import dev.pocketdesk.android.R
  * sends few frames on a perfect link.
  */
 object LinkQuality {
-    enum class Level { MEASURING, GOOD, FAIR, POOR }
+    enum class Level { MEASURING, GOOD, FAIR, POOR, NO_CONNECTION }
 
     enum class PathKind {
         HOME,
@@ -29,7 +29,14 @@ object LinkQuality {
     private const val POOR_DROPS = 10
 
     /** [e2eMs] is 0 until the first frame arrives, and is then left out. */
-    fun of(rttMs: Long, rttSamples: Int, e2eMs: Long, recentDrops: Long): Level {
+    fun of(
+        rttMs: Long,
+        rttSamples: Int,
+        e2eMs: Long,
+        recentDrops: Long,
+        reconnecting: Boolean = false,
+    ): Level {
+        if (reconnecting) return Level.NO_CONNECTION
         if (rttSamples == 0 && e2eMs == 0L) return Level.MEASURING
         val byRtt = when {
             rttSamples == 0 -> Level.GOOD
@@ -89,21 +96,24 @@ object LinkQuality {
             } else {
                 res.getString(R.string.link_measuring_line)
             }
-            Level.GOOD -> {
-                val rttText = if (rttMs > 0) res.getString(R.string.link_reason_ms, rttMs) else null
-                when {
-                    pathLabel != null && rttText != null ->
-                        res.getString(R.string.link_line_with_reason, pathLabel, rttText)
-                    pathLabel != null -> pathLabel
-                    rttText != null -> rttText
-                    else -> res.getString(R.string.link_good)
-                }
-            }
+            Level.GOOD -> pathOrRtt(pathLabel, rttMs, R.string.link_good, res)
+            Level.NO_CONNECTION -> pathOrRtt(pathLabel, rttMs, R.string.link_no_connection, res)
             Level.FAIR -> problemBody(pathLabel, rttMs, recentDrops, capitalizeWeakSignal = true, res)
             Level.POOR -> res.getString(
                 R.string.link_line_slow,
                 problemBody(pathLabel, rttMs, recentDrops, capitalizeWeakSignal = false, res),
             )
+        }
+    }
+
+    private fun pathOrRtt(pathLabel: String?, rttMs: Long, fallbackRes: Int, res: Resources): String {
+        val rttText = if (rttMs > 0) res.getString(R.string.link_reason_ms, rttMs) else null
+        return when {
+            pathLabel != null && rttText != null ->
+                res.getString(R.string.link_line_with_reason, pathLabel, rttText)
+            pathLabel != null -> pathLabel
+            rttText != null -> rttText
+            else -> res.getString(fallbackRes)
         }
     }
 

@@ -66,6 +66,7 @@ fun StatsHud(
     controlPort: Int = 1716,
     details: Boolean = true,
     live: Boolean = true,
+    reconnecting: Boolean = false,
     transport: StreamTransportKind? = null,
 ) {
     var stats by remember { mutableStateOf<RustCore.StreamingStats?>(null) }
@@ -113,7 +114,7 @@ fun StatsHud(
     }
 
     val s = stats ?: return
-    val level = LinkQuality.of(s.rttMs, s.rttSamples, s.e2eLatencyMs, recentDrops)
+    val level = LinkQuality.of(s.rttMs, s.rttSamples, s.e2eLatencyMs, recentDrops, reconnecting = reconnecting)
     val summary = LinkQuality.describe(
         level,
         LinkQuality.pathOf(transport, s.linkState),
@@ -176,7 +177,7 @@ fun StatsHud(
 }
 
 private fun dotColour(level: LinkQuality.Level): Color = when (level) {
-    LinkQuality.Level.MEASURING -> Color(0xFF9E9E9E)
+    LinkQuality.Level.MEASURING, LinkQuality.Level.NO_CONNECTION -> Color(0xFF9E9E9E)
     LinkQuality.Level.GOOD -> Color(0xFF4CAF50)
     LinkQuality.Level.FAIR -> Color(0xFFFFC107)
     LinkQuality.Level.POOR -> Color(0xFFF44336)
@@ -199,6 +200,7 @@ private fun QualityDot(
         LinkQuality.Level.GOOD -> R.string.link_good
         LinkQuality.Level.FAIR -> R.string.link_fair
         LinkQuality.Level.POOR -> R.string.link_poor
+        LinkQuality.Level.NO_CONNECTION -> R.string.link_no_connection
     }
     Column(
         modifier = modifier

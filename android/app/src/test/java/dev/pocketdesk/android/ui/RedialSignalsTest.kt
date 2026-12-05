@@ -47,7 +47,7 @@ class RedialSignalsTest {
                 isConnecting = false,
                 isQuiet = false,
                 retryable = true,
-                nowMs = 1_100L,
+                nowMs = 2_100L,
                 lastRedialMs = 1_000L,
             ),
         )
@@ -64,6 +64,39 @@ class RedialSignalsTest {
                 lastRedialMs = 0L,
             ),
         )
+    }
+
+    @Test
+    fun `a second trigger right after a redial started is absorbed`() {
+        for (reason in RedialSignals.Reason.values()) {
+            assertFalse(
+                "stream, $reason",
+                RedialPolicy.shouldRedialStream(
+                    reason = reason,
+                    targetAddress = "192.0.2.10",
+                    eventAddress = null,
+                    isUp = false,
+                    isConnecting = false,
+                    isQuiet = false,
+                    retryable = true,
+                    nowMs = 5_070L,
+                    lastRedialMs = 5_000L,
+                ),
+            )
+            assertFalse(
+                "session, $reason",
+                RedialPolicy.shouldRedialSession(
+                    reason = reason,
+                    targetAddress = "192.0.2.10",
+                    eventAddress = null,
+                    isReadyOrWaiting = false,
+                    isConnecting = false,
+                    retryable = true,
+                    nowMs = 5_070L,
+                    lastRedialMs = 5_000L,
+                ),
+            )
+        }
     }
 
     @Test
