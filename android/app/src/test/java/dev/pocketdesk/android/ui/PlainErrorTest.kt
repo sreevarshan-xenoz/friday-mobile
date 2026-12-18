@@ -36,6 +36,34 @@ class PlainErrorTest {
         assertTrue(errorSuggestsRepair("TLS handshake failed: invalid peer certificate"))
     }
 
+    /**
+     * A computer whose key changed is told as such even when the internet
+     * road's timeout comes with it in the race's joined reason (P-2), and
+     * the way out, Pair again, is offered.
+     */
+    @Test
+    fun aChangedKeyIsSaidEvenBesideATimeout() {
+        val raw = "LAN: Certificate for 192.0.2.7:4716 has changed since the last connection. " +
+            "This could be a man-in-the-middle attack. · WAN: connect timed out after 20s"
+        assertEquals(R.string.err_trust_mismatch, humanizeError(raw))
+        assertTrue(errorSuggestsRepair(raw))
+        // A timeout alone stays a timeout, with no Pair again.
+        assertEquals(R.string.err_timeout, humanizeError("connect timed out after 10s"))
+        assertFalse(errorSuggestsRepair("connect timed out after 10s"))
+    }
+
+    /** The compare-only check's answer, as the session screen's reason (P-2). */
+    @Test
+    fun theIdentityCheckSaysChangedOnlyWhenChanged() {
+        val reason = keyChangedReason("changed")
+        assertEquals(KEY_CHANGED_REASON, reason)
+        assertEquals(R.string.err_trust_mismatch, humanizeError(reason!!))
+        assertTrue(errorSuggestsRepair(reason))
+        for (other in listOf("matches", "not_pinned", "not_pocketdesk", "closed", "failed", null)) {
+            assertEquals(other, null, keyChangedReason(other))
+        }
+    }
+
     /** A session the computer's permissions turned down says which switch (N5). */
     @Test
     fun aRefusalForWantOfAPermissionNamesIt() {
