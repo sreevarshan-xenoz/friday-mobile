@@ -452,8 +452,11 @@ pub enum Commands {
     },
     /// Allow or deny what a paired phone may do (the Devices page's
     /// switches), by the names `devices` lists, e.g. `--allow ask --allow
-    /// friday_ask`. Takes effect on the phone's next packet. Exit codes: 0
-    /// done, 1 failed, 2 bad arguments
+    /// friday_ask`. The computer reads them again for each packet, but
+    /// input, audio, mic, phone_sound and webcam are fixed when a streaming
+    /// session starts: turning one off ends a running session within about a
+    /// second, turning one on waits for the phone's next session. Exit codes:
+    /// 0 done, 1 failed (not paired), 2 bad arguments
     Permissions {
         /// Device id, as `devices` lists it
         device_id: String,

@@ -1699,21 +1699,32 @@ pub fn permissions_in(
     allow: &[String],
     deny: &[String],
 ) -> (Value, i32) {
-    let mut changes = Vec::new();
+    if device_id.trim().is_empty() {
+        return (error("no device id given"), exit::BAD_ARGUMENTS);
+    }
+    let mut changes: Vec<(Capability, bool)> = Vec::new();
     for (names, allowed) in [(allow, true), (deny, false)] {
         for name in names {
-            match Capability::ALL
+            let Some(capability) = Capability::ALL
                 .iter()
                 .find(|c| capability_name(**c) == name.trim())
+            else {
+                return (
+                    error(format!("{name} is not a capability")),
+                    exit::BAD_ARGUMENTS,
+                );
+            };
+            // Both allowed and denied is a mistake to say, not an order to guess.
+            if changes
+                .iter()
+                .any(|(c, a)| c == capability && *a != allowed)
             {
-                Some(capability) => changes.push((*capability, allowed)),
-                None => {
-                    return (
-                        error(format!("{name} is not a capability")),
-                        exit::BAD_ARGUMENTS,
-                    );
-                }
+                return (
+                    error(format!("{} is both allowed and denied", name.trim())),
+                    exit::BAD_ARGUMENTS,
+                );
             }
+            changes.push((*capability, allowed));
         }
     }
     if changes.is_empty() {
@@ -1722,8 +1733,21 @@ pub fn permissions_in(
             exit::BAD_ARGUMENTS,
         );
     }
+    // Read without writing: a device that is not paired changes nothing, and
+    // makes neither the state folder nor the store (their modes are the
+    // server's to set).
+    match TrustStore::read(state_dir.join(TRUST_FILE)) {
+        Ok(store) if store.is_trusted(device_id) => {}
+        Ok(_) => {
+            return (
+                error(format!("{device_id} is not a paired device")),
+                exit::FAILED,
+            );
+        }
+        Err(e) => return (error(format!("{e:#}")), exit::FAILED),
+    }
     let result = TrustStore::update(state_dir.join(TRUST_FILE), |store| {
-        if !store.trusted_devices().iter().any(|id| id == device_id) {
+        if !store.is_trusted(device_id) {
             return Err(friday_mobile_core::error::PocketdeskError::Other {
                 detail: format!("{device_id} is not a paired device"),
             });
@@ -1737,6 +1761,10 @@ pub fn permissions_in(
     });
     match result {
         Ok(permissions) => {
+            // A phone's contacts go with its texts, as the desktop app does (P10).
+            if changes.contains(&(Capability::Texts, false)) {
+                let _ = friday_mobile_core::local::phone_contacts::forget(state_dir, device_id);
+            }
             let now: serde_json::Map<String, Value> = changes
                 .iter()
                 .map(|(c, _)| {
@@ -1845,7 +1873,9 @@ mod tests {
             &args(&["power"]),
         );
         assert_eq!(code, exit::DONE, "{out}");
+        assert_eq!(out["api"], 1);
         assert_eq!(out["permissions"]["ask"], true);
+        assert_eq!(out["permissions"]["friday_ask"], true);
         assert_eq!(out["permissions"]["power"], false);
         // The store keeps it: `devices` now says so.
         let listed = devices(&dir, 0, false).unwrap();
@@ -1873,6 +1903,96 @@ mod tests {
                 .contains("not a paired device"),
             "{out}"
         );
+        // And the store is as the one good call left it.
+        let again = devices(&dir, 0, false).unwrap();
+        assert_eq!(
+            again["devices"][0]["permissions"],
+            listed["devices"][0]["permissions"]
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A device that is not paired changes nothing: no folder, no store file.
+    #[test]
+    fn permissions_for_an_unpaired_device_create_nothing() {
+        let base = temp_dir("permissions-fresh");
+        let args = |names: &[&str]| names.iter().map(|n| n.to_string()).collect::<Vec<_>>();
+        // A state folder that does not exist yet.
+        let missing = base.join("never-made");
+        let (_, code) = permissions_in(&missing, "bogus", &args(&["ask"]), &[]);
+        assert_eq!(code, exit::FAILED);
+        assert!(!missing.exists(), "the folder was made");
+        // One that exists, with no store in it.
+        let (_, code) = permissions_in(&base, "bogus", &args(&["ask"]), &[]);
+        assert_eq!(code, exit::FAILED);
+        assert!(!base.join(TRUST_FILE).exists(), "the store was made");
+        assert!(!base.join(format!("{TRUST_FILE}.lock")).exists());
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    /// Bad arguments are exit 2, before anything is read.
+    #[test]
+    fn permissions_refuse_contradictions_and_a_blank_device() {
+        let dir = temp_dir("permissions-args");
+        let mut store = TrustStore::load_or_create(dir.join(TRUST_FILE)).unwrap();
+        store.trust_device("phone-a").unwrap();
+        let args = |names: &[&str]| names.iter().map(|n| n.to_string()).collect::<Vec<_>>();
+        // The same name both allowed and denied: said, not left to the order.
+        let (out, code) = permissions_in(&dir, "phone-a", &args(&["ask"]), &args(&["ask"]));
+        assert_eq!(code, exit::BAD_ARGUMENTS, "{out}");
+        assert!(out["error"].as_str().unwrap().contains("ask"), "{out}");
+        // Written differently (spaces), it is the same name.
+        assert_eq!(
+            permissions_in(&dir, "phone-a", &args(&["ask"]), &args(&[" ask "])).1,
+            exit::BAD_ARGUMENTS
+        );
+        for blank in ["", "  "] {
+            assert_eq!(
+                permissions_in(&dir, "phone-a", &args(&["ask"]), &[]).1,
+                exit::DONE
+            );
+            assert_eq!(
+                permissions_in(&dir, blank, &args(&["ask"]), &[]).1,
+                exit::BAD_ARGUMENTS,
+                "{blank:?}"
+            );
+        }
+        // Nothing the refusals did: the store says what the one good call set.
+        let listed = devices(&dir, 0, false).unwrap();
+        assert_eq!(listed["devices"][0]["permissions"]["ask"], true);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Denying texts forgets that phone's contacts, as the desktop app does.
+    #[test]
+    fn denying_texts_forgets_the_phones_contacts() {
+        let dir = temp_dir("permissions-contacts");
+        let mut store = TrustStore::load_or_create(dir.join(TRUST_FILE)).unwrap();
+        store.trust_device("phone-a").unwrap();
+        let args = |names: &[&str]| names.iter().map(|n| n.to_string()).collect::<Vec<_>>();
+        let list = |id: &str| {
+            friday_mobile_core::local::phone_contacts::keep(
+                &dir,
+                id,
+                vec![friday_mobile_core::protocol::phone_action::PhoneContact {
+                    name: "Example".into(),
+                    numbers: vec!["+10000000".into()],
+                }],
+                1,
+                &|_| true,
+            )
+            .unwrap();
+        };
+        list("phone-a");
+        list("phone-b");
+        // Allowing it keeps them; denying another capability keeps them.
+        permissions_in(&dir, "phone-a", &args(&["texts"]), &args(&["power"]));
+        assert!(friday_mobile_core::local::phone_contacts::read(&dir).contains_key("phone-a"));
+        let (out, code) = permissions_in(&dir, "phone-a", &[], &args(&["texts"]));
+        assert_eq!(code, exit::DONE, "{out}");
+        let kept = friday_mobile_core::local::phone_contacts::read(&dir);
+        assert!(!kept.contains_key("phone-a"), "its contacts stayed");
+        assert!(kept.contains_key("phone-b"), "another phone's went too");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
