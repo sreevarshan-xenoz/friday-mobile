@@ -450,6 +450,26 @@ pub enum Commands {
         #[arg(long)]
         json: bool,
     },
+    /// Allow or deny what a paired phone may do (the Devices page's
+    /// switches), by the names `devices` lists, e.g. `--allow ask --allow
+    /// friday_ask`. The computer reads them again for each packet, but
+    /// input, audio, mic, phone_sound and webcam are fixed when a streaming
+    /// session starts: turning one off ends a running session within about a
+    /// second, turning one on waits for the phone's next session. Exit codes:
+    /// 0 done, 1 failed (not paired), 2 bad arguments
+    Permissions {
+        /// Device id, as `devices` lists it
+        device_id: String,
+        /// A capability to allow (repeat for several)
+        #[arg(long)]
+        allow: Vec<String>,
+        /// A capability to deny (repeat for several)
+        #[arg(long)]
+        deny: Vec<String>,
+        /// Print the local API's JSON (see docs/local-api.md)
+        #[arg(long)]
+        json: bool,
+    },
     /// Drop a live streaming session (R4 D2): device id, a unique id
     /// prefix of >=6 chars, the peer IP, or "all"
     Kick {

@@ -372,7 +372,7 @@
     <string name="err_host_unreachable">Nadie respondió en esa dirección. ¿Está FRIDAY Mobile activo en el equipo?</string>
     <string name="err_timeout">El equipo tardó demasiado en responder. Asegúrate de que esté despierto y accesible.</string>
     <string name="err_lan_only">No es alcanzable en esta red y este equipo aún no tiene identidad de internet guardada. Conéctate primero desde la misma red.</string>
-    <string name="err_trust_mismatch">Las credenciales de seguridad ya no coinciden con este equipo. Vuelve a emparejar para continuar.</string>
+    <string name="err_trust_mismatch">Algo en la dirección de este equipo respondió con una clave de seguridad distinta. Si no estás en la misma red que el equipo, conéctate allí o espera; si lo estás, vuelve a emparejar.</string>
     <string name="err_pairing_declined">El equipo rechazó el emparejamiento: el PIN era incorrecto o expiró.</string>
     <string name="err_link_dropped">Se cortó la conexión con el equipo. Puede haberse dormido o salido de la red.</string>
     <string name="err_generic">Algo salió mal al contactar el equipo.</string>
@@ -381,7 +381,7 @@
     <string name="connecting_still">Siguiendo intentándolo… verifica que el equipo esté despierto con FRIDAY Mobile activo.</string>
     <string name="waiting_for_picture">Conectado: esperando la imagen…</string>
     <string name="waiting_for_approval">Si este equipo pide permiso antes de cada sesión, acéptalo allí.</string>
-    <string name="err_session_refused">Este equipo rechazó la sesión. Si pide permiso antes de cada sesión, acéptalo allí; si no, vuelve a emparejar.</string>
+    <string name="err_session_refused">Este equipo rechazó la sesión. Si pide permiso antes de cada sesión, acéptalo allí. ¿Estás fuera de casa y nunca te conectaste a su Wi-Fi? Conéctate una vez a la misma red primero. Si no, vuelve a emparejar.</string>
     <string name="repair_pairing">Emparejar de nuevo</string>
     <string name="session_menu">Menú de sesión</string>
     <string name="pair_link_title">Emparejando con %1$s…</string>
@@ -601,6 +601,9 @@
     <string name="settings_links_from_computer_summary">Un enlace que envía el equipo aparece como una notificación que lo abre. Desactivado: esos enlaces se descartan</string>
     <string name="channel_questions">Preguntas del equipo</string>
     <string name="ask_from_computer">Una pregunta de %1$s</string>
+    <string name="channel_questions_other">Preguntas de otros equipos</string>
+    <string name="ask_other_computer">%1$s hizo una pregunta que este teléfono no responde</string>
+    <string name="ask_other_computer_why">Este teléfono solo responde preguntas del equipo con el que trabaja. Respóndela en el propio equipo.</string>
     <string name="ask_waits_until">Espera hasta las %1$s.</string>
     <string name="ask_yes">Sí</string>
     <string name="ask_no">No</string>
@@ -996,6 +999,7 @@
     <string name="health_choose">Elegir</string>
     <string name="health_notification_access">El acceso a las notificaciones está desactivado, así que lo que FRIDAY Mobile hace en segundo plano se ha detenido.</string>
     <string name="health_listener_stopped">Android detuvo la parte de FRIDAY Mobile que funciona en segundo plano. Desactivar y volver a activar su acceso a las notificaciones la pone en marcha.</string>
+    <string name="health_questions_access">Para recibir preguntas de tu equipo con la pantalla apagada, permite el acceso a las notificaciones.</string>
     <string name="health_texts_receive">Los mensajes no pueden llegar al equipo: FRIDAY Mobile no tiene permiso para recibirlos.</string>
     <string name="health_texts_send">Las respuestas desde el equipo no se pueden enviar: FRIDAY Mobile no tiene permiso para enviar mensajes.</string>
     <string name="health_contacts">FRIDAY Mobile no tiene permiso para leer los contactos: los mensajes muestran números, no nombres, y el equipo no puede recibir tus contactos.</string>

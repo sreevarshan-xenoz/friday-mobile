@@ -381,7 +381,7 @@
     <string name="err_host_unreachable">Nothing answered on that address. Is FRIDAY Mobile running on the computer?</string>
     <string name="err_timeout">The computer took too long to answer. Make sure it is awake and reachable.</string>
     <string name="err_lan_only">Not reachable on this network, and this computer has no saved internet identity yet. Connect once from the same network first.</string>
-    <string name="err_trust_mismatch">Security credentials no longer match this computer. Pair again to continue.</string>
+    <string name="err_trust_mismatch">Something at this computer\'s address answered with a different security key. If you are not on the same network as the computer, connect there or wait; if you are, pair again.</string>
     <string name="err_pairing_declined">The computer declined pairing: the PIN was wrong or expired.</string>
     <string name="err_link_dropped">The connection to the computer dropped. It may have slept or left the network.</string>
     <string name="err_generic">Something went wrong reaching the computer.</string>
@@ -390,7 +390,7 @@
     <string name="connecting_still">Still trying… check that the computer is awake and running FRIDAY Mobile.</string>
     <string name="waiting_for_picture">Connected — waiting for the picture…</string>
     <string name="waiting_for_approval">If this computer asks before each session, allow it there.</string>
-    <string name="err_session_refused">This computer turned the session down. If it asks before each session, allow it there; otherwise pair again.</string>
+    <string name="err_session_refused">This computer turned the session down. If it asks before each session, allow it there. Away from home and never connected on its Wi-Fi? Connect once on the same network first. Otherwise pair again.</string>
     <string name="repair_pairing">Pair again</string>
     <string name="session_menu">Session menu</string>
     <string name="pair_link_title">Pairing with %1$s…</string>
@@ -609,6 +609,9 @@
     <string name="settings_links_from_computer_summary">A link the computer sends shows as a notification that opens it. Off: such links are dropped</string>
     <string name="channel_questions">Questions from the computer</string>
     <string name="ask_from_computer">A question from %1$s</string>
+    <string name="channel_questions_other">Questions from other computers</string>
+    <string name="ask_other_computer">%1$s asked a question this phone does not answer</string>
+    <string name="ask_other_computer_why">This phone answers questions only from the computer it works with. Answer it on the computer itself.</string>
     <string name="ask_waits_until">It waits until %1$s.</string>
     <string name="ask_yes">Yes</string>
     <string name="ask_no">No</string>
@@ -1003,6 +1006,7 @@
     <string name="health_choose">Choose</string>
     <string name="health_notification_access">Notification access is off, so what FRIDAY Mobile does in the background has stopped.</string>
     <string name="health_listener_stopped">Android stopped the part of FRIDAY Mobile that runs in the background. Turning its notification access off and on again starts it.</string>
+    <string name="health_questions_access">To get questions from your computer while the screen is off, allow notification access.</string>
     <string name="health_texts_receive">Texts can\'t reach the computer: FRIDAY Mobile isn\'t allowed to receive them.</string>
     <string name="health_texts_send">Replies from the computer can\'t be sent: FRIDAY Mobile isn\'t allowed to send texts.</string>
     <string name="health_contacts">FRIDAY Mobile isn\'t allowed to read contacts: texts show numbers, not names, and the computer can\'t get your contacts.</string>

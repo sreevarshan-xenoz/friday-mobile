@@ -396,7 +396,14 @@ fun SettingsScreen(onBack: () -> Unit, initialQuery: String = "") {
                     stringResource(R.string.settings_questions),
                     stringResource(R.string.settings_questions_summary),
                     Prefs.questionsFromComputer(context),
-                    { Prefs.setQuestionsFromComputer(context, it) },
+                    {
+                        Prefs.setQuestionsFromComputer(context, it)
+                        // As the other background switches: access asked for on,
+                        // the kept link started or let go at once (P-1).
+                        askForListener(it)
+                        val app = context.applicationContext
+                        Thread { runCatching { dev.pocketdesk.android.service.LinkKeeperService.sync(app) } }.start()
+                    },
                 )
                 // Approve with my phone: sudo, polkit, the lock screen.
                 ApproveSetting()

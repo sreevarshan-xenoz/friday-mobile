@@ -8,6 +8,12 @@ package dev.pocketdesk.android.doctor
 object StayLinked {
     fun wanted(on: Boolean, features: Boolean, access: Boolean, paired: Boolean): Boolean =
         on && features && access && paired
+
+    /**
+     * Whether the questions switch alone calls for the listener and the kept
+     * link: questions only arrive from a computer the phone is paired with.
+     */
+    fun questionsNeedLink(questions: Boolean, paired: Boolean): Boolean = questions && paired
 }
 
 /**

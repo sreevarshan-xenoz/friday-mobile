@@ -356,6 +356,14 @@ fun RemoteScreen(
             awaitingPicture = true
             delay(6_000)
             stillTrying = true
+            // P-2: a computer whose key changed is refused at once, but the
+            // dial waits out the internet road too. Say so now, with Pair again.
+            val identity = withContext(Dispatchers.IO) { RustCore.checkIdentity(address, controlPort).getOrNull() }
+            keyChangedReason(identity)?.let {
+                // The view goes first: its dial must not outlive the card.
+                showStream = false
+                streamStatus = StreamStatus.Down(it)
+            }
         }
     }
     // N7: another phone drives this computer, so this phone's input is
@@ -1103,7 +1111,7 @@ fun RemoteScreen(
                 inputMode = mode,
                 mapping = cropWindow?.desktopMapping(cropScreen),
                 monitorIndex = monitorIndex,
-                onStatus = { streamStatus = it },
+                onStatus = { streamStatus = KeyChangedCard.accept(streamStatus, it) },
                 onLinkQuiet = { linkQuiet = it },
                 onCodecChanged = { label -> codecNotice = label },
                 onVideoSizeChanged = { w, h ->

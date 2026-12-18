@@ -22,6 +22,10 @@ object Asks {
     private const val TAG = "Asks"
     private const val CHANNEL = "pocketdesk-questions"
     private const val NOTIFICATION_TAG = "ask"
+    private const val CHANNEL_OTHER = "pocketdesk-questions-other"
+    private const val NOTIFICATION_TAG_OTHER = "ask-other"
+    private const val NOTICED_PREFS = "pocketdesk-ask-noticed"
+    private const val OTHER_NOTICE_MS = 60 * 60 * 1000L
 
     const val EXTRA_HOST = "host"
     const val EXTRA_PORT = "port"
@@ -42,6 +46,7 @@ object Asks {
             val decision = AskRule.decide(on, ownComputer, ask.expiresUnix, now)
             if (decision != AskRule.Decision.Offer) {
                 Log.i(TAG, "a question from the computer was not offered: $decision")
+                noticeOtherComputer(context, ask, own != null, on, ownComputer, now)
                 continue
             }
             // Approve with my phone: only with its own switch on and a key
@@ -65,6 +70,52 @@ object Asks {
             // For the device checks; never the question.
             Log.i(TAG, "a question from the computer was offered")
         }
+    }
+
+    /**
+     * P-3: a question from a paired computer that is not the phone's own is
+     * not offered (the phone works with one computer), but the person is told
+     * so, quietly and once per computer, rather than it vanishing. Never its words.
+     */
+    private fun noticeOtherComputer(
+        context: Context,
+        ask: RustCore.AskQuestion,
+        hasOwn: Boolean,
+        on: Boolean,
+        ownComputer: Boolean,
+        nowUnix: Long,
+    ) {
+        val host = ask.host
+        val marks = context.getSharedPreferences(NOTICED_PREFS, Context.MODE_PRIVATE)
+        val nowMs = System.currentTimeMillis()
+        val last = marks.getLong(host, -1L).takeIf { it >= 0 }
+        if (!AskRule.otherComputerNotice(on, ownComputer, hasOwn, ask.expiresUnix, nowUnix, last, nowMs)) return
+        val manager = context.getSystemService(NotificationManager::class.java)
+        if (manager.getNotificationChannel(CHANNEL_OTHER) == null) {
+            manager.createNotificationChannel(
+                NotificationChannel(CHANNEL_OTHER, context.getString(R.string.channel_questions_other), NotificationManager.IMPORTANCE_LOW),
+            )
+        }
+        val other = HostStore.shownName(context, host)
+        val notification = Notification.Builder(context, CHANNEL_OTHER)
+            .setSmallIcon(R.drawable.ic_stat_pocketdesk)
+            .setContentTitle(context.getString(R.string.ask_other_computer, other))
+            .setContentText(context.getString(R.string.ask_other_computer_why))
+            .setStyle(Notification.BigTextStyle().bigText(context.getString(R.string.ask_other_computer_why)))
+            .setContentIntent(
+                PendingIntent.getActivity(
+                    context,
+                    0,
+                    Intent(context, dev.pocketdesk.android.MainActivity::class.java),
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                ),
+            )
+            .setAutoCancel(true)
+            .setTimeoutAfter(OTHER_NOTICE_MS)
+            .build()
+        // One per computer: a computer asking again replaces its notice.
+        runCatching { manager.notify(NOTIFICATION_TAG_OTHER, host.hashCode(), notification) }
+            .onSuccess { marks.edit().putLong(host, nowMs).apply() }
     }
 
     /** Take the question [id]'s notification away: it was answered. */

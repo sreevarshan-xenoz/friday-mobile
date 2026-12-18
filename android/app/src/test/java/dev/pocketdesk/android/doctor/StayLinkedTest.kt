@@ -15,6 +15,17 @@ class StayLinkedTest {
     }
 
     @Test
+    fun `questions from the computer alone keep the link once paired (P-1)`() {
+        // Default phone: questions on, nothing else. The service must run.
+        val features = StayLinked.questionsNeedLink(questions = true, paired = true)
+        assertTrue(features)
+        assertTrue(StayLinked.wanted(on = true, features = features, access = true, paired = true))
+        // Switch off, or no computer yet: nothing to keep alive, no health nag.
+        assertFalse(StayLinked.questionsNeedLink(questions = false, paired = true))
+        assertFalse(StayLinked.questionsNeedLink(questions = true, paired = false))
+    }
+
+    @Test
     fun `the first reading is no freeze`() {
         assertFalse(FreezeWatch.frozen(previousUptime = null, uptime = 1_000_000))
     }

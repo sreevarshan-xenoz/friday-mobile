@@ -54,6 +54,38 @@ class HealthTest {
     }
 
     @Test
+    fun `questions only, without notification access, is a gentle row not the red error (P-1)`() {
+        val questionsOnly = nothingOn.copy(questionsListener = true)
+        assertEquals(listOf(HealthProblem.QUESTIONS_ACCESS), Health.problems(questionsOnly))
+        assertTrue(Health.isGentle(HealthProblem.QUESTIONS_ACCESS))
+        assertFalse(Health.isGentle(HealthProblem.NOTIFICATION_ACCESS))
+        // Granted but stopped: a real fault, said as such.
+        assertEquals(
+            listOf(HealthProblem.LISTENER_STOPPED),
+            Health.problems(questionsOnly.copy(listenerAccess = true, listenerConnected = false)),
+        )
+        assertEquals(
+            emptyList<HealthProblem>(),
+            Health.problems(questionsOnly.copy(listenerAccess = true, listenerConnected = true)),
+        )
+        // A feature that really needs access keeps the red error, once.
+        assertEquals(
+            listOf(HealthProblem.NOTIFICATION_ACCESS),
+            Health.problems(nothingOn.copy(listenerFeatures = true, questionsListener = true)),
+        )
+    }
+
+    @Test
+    fun `a gentle row is never an update's news, and a freeze with only questions is told (P-1)`() {
+        assertFalse(Health.notifyAfterUpdate(listOf(HealthProblem.QUESTIONS_ACCESS), seen = null, dismissed = null))
+        assertTrue(
+            Health.notifyAfterUpdate(listOf(HealthProblem.QUESTIONS_ACCESS, HealthProblem.PHOTOS), seen = null, dismissed = null),
+        )
+        val frozen = nothingOn.copy(questionsListener = true, listenerAccess = true, listenerConnected = true, frozenRecently = true, stayLinked = false)
+        assertEquals(listOf(HealthProblem.PAUSED_STAY_LINKED_OFF), Health.problems(frozen))
+    }
+
+    @Test
     fun `listener features without notification access`() {
         val s = healthy.copy(listenerAccess = false, listenerConnected = false)
         // Without access the listener cannot run: one problem, not two.

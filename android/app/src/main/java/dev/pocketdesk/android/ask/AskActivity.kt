@@ -27,6 +27,7 @@ import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -48,6 +49,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -70,6 +72,9 @@ class AskActivity : ComponentActivity() {
     // Asking for the lock or sending: the buttons wait (BF3 review: a
     // double tap on Yes opened two prompts).
     private var sending by mutableStateOf(false)
+
+    /** The question's time is up: Yes and No go (P-8). */
+    private var timeUp by mutableStateOf(false)
     private var prompt: CancellationSignal? = null
 
     private lateinit var host: String
@@ -122,6 +127,17 @@ class AskActivity : ComponentActivity() {
         }
         val until = DateFormat.getTimeFormat(this).format(Date(expiresUnix * 1000))
         setContent {
+            LaunchedEffect(Unit) {
+                // The wall clock, looked at each second (P-8): one long delay
+                // would not count the time the CPU slept.
+                while (!timeUp) {
+                    if (AskRule.expired(expiresUnix, System.currentTimeMillis())) {
+                        timeUp = true
+                    } else {
+                        delay(AskRule.nextLookMs(expiresUnix, System.currentTimeMillis()))
+                    }
+                }
+            }
             PocketdeskTheme {
                 Surface(modifier = Modifier.fillMaxSize()) {
                     Column(
@@ -217,6 +233,13 @@ class AskActivity : ComponentActivity() {
                         }
                         if (pinCode != null) {
                             Button(onClick = { finish() }) { Text(stringResource(R.string.approve_pin_done)) }
+                        } else if (timeUp) {
+                            // Nothing left to answer: the buttons go, the words stay.
+                            Text(
+                                stringResource(R.string.ask_expired),
+                                color = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                            )
                         } else Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             OutlinedButton(onClick = { answer(yes = false) }, enabled = !sending) {
                                 Text(stringResource(R.string.ask_no))
@@ -237,12 +260,18 @@ class AskActivity : ComponentActivity() {
         super.onDestroy()
     }
 
-    private fun expired(): Boolean = System.currentTimeMillis() / 1000 >= expiresUnix
+    private fun expired(): Boolean = AskRule.expired(expiresUnix, System.currentTimeMillis())
+
+    override fun onResume() {
+        super.onResume()
+        // Back from a sleep: the clock may be past the end already (P-8).
+        if (expiresUnix > 0 && expired()) timeUp = true
+    }
 
     private fun answer(yes: Boolean) {
         if (sending) return
         if (expired()) {
-            said = getString(R.string.ask_expired)
+            timeUp = true
             return
         }
         if (!yes) return send(yes = false)
@@ -424,7 +453,7 @@ class AskActivity : ComponentActivity() {
         // A prompt can outlive the question (BF3 review).
         if (expired()) {
             sending = false
-            said = getString(R.string.ask_expired)
+            timeUp = true
             return
         }
         sending = true

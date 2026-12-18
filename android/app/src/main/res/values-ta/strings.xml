@@ -366,7 +366,7 @@
     <string name="err_host_unreachable">அந்த முகவரியில் எதுவும் பதிலளிக்கவில்லை. கணினியில் FRIDAY Mobile இயங்குகிறதா?</string>
     <string name="err_timeout">கணினி பதிலளிக்க அதிக நேரம் எடுத்தது. அது விழிப்பிலும் அணுகக்கூடிய நிலையிலும் உள்ளதா பார்க்கவும்.</string>
     <string name="err_lan_only">இந்த வலையத்தில் அணுக முடியவில்லை; இந்தக் கணினிக்குச் சேமித்த இணைய அடையாளம் இல்லை. முதலில் ஒரே வலையத்தில் இருந்து இணையுங்கள்.</string>
-    <string name="err_trust_mismatch">பாதுகாப்பு நற்சான்றுகள் இந்தக் கணினியுடன் பொருந்தவில்லை. தொடர மீண்டும் இணையுங்கள்.</string>
+    <string name="err_trust_mismatch">இந்தக் கணினியின் முகவரியில் ஏதோ ஒன்று வேறு பாதுகாப்பு விசையுடன் பதிலளித்தது. கணினி இருக்கும் அதே நெட்வொர்க்கில் நீங்கள் இல்லை என்றால், அங்கே இணைக்கவும் அல்லது காத்திருக்கவும்; இருந்தால், மீண்டும் இணையுங்கள்.</string>
     <string name="err_pairing_declined">கணினி இணைவை மறுத்தது: PIN தவறு அல்லது காலாவதியானது.</string>
     <string name="err_link_dropped">கணினியுடனான இணைப்பு அறுந்தது. அது உறங்கியிருக்கலாம் அல்லது வலையத்தை விட்டு வெளியேறியிருக்கலாம்.</string>
     <string name="err_generic">கணினியை அணுகும்போது ஏதோ தவறு நடந்தது.</string>
@@ -375,7 +375,7 @@
     <string name="connecting_still">முயற்சி தொடர்கிறது… கணினி விழிப்புடன் FRIDAY Mobile-உடன் உள்ளதா பார்க்கவும்.</string>
     <string name="waiting_for_picture">இணைந்தது — திரைக்காகக் காத்திருக்கிறது…</string>
     <string name="waiting_for_approval">இந்தக் கணினி ஒவ்வொரு அமர்வுக்கும் முன் அனுமதி கேட்டால், அங்கே அனுமதிக்கவும்.</string>
-    <string name="err_session_refused">இந்தக் கணினி அமர்வை மறுத்தது. ஒவ்வொரு அமர்வுக்கும் முன் அனுமதி கேட்டால், அங்கே அனுமதிக்கவும்; இல்லையெனில் மீண்டும் இணைக்கவும்.</string>
+    <string name="err_session_refused">இந்தக் கணினி அமர்வை மறுத்தது. ஒவ்வொரு அமர்வுக்கும் முன் அனுமதி கேட்டால், அங்கே அனுமதிக்கவும். வீட்டுக்கு வெளியே இருந்து, அதன் வைஃபையில் இதுவரை இணைக்கவில்லை என்றால், முதலில் அதே நெட்வொர்க்கில் ஒருமுறை இணைக்கவும். இல்லையெனில் மீண்டும் இணைக்கவும்.</string>
     <string name="repair_pairing">மீண்டும் இணையுங்கள்</string>
     <string name="session_menu">அமர்வு பட்டியல்</string>
     <string name="pair_link_title">%1$s உடன் இணைக்கிறது…</string>
@@ -594,6 +594,9 @@
     <string name="settings_links_from_computer_summary">கணினி அனுப்பும் இணைப்பு, அதைத் திறக்கும் அறிவிப்பாகக் காட்டப்படும். அணைத்தால்: அத்தகைய இணைப்புகள் கைவிடப்படும்</string>
     <string name="channel_questions">கணினியிலிருந்து கேள்விகள்</string>
     <string name="ask_from_computer">%1$s இடமிருந்து ஒரு கேள்வி</string>
+    <string name="channel_questions_other">மற்ற கணினிகளிலிருந்து கேள்விகள்</string>
+    <string name="ask_other_computer">%1$s ஒரு கேள்வி கேட்டது; இந்த ஃபோன் அதற்குப் பதிலளிக்காது</string>
+    <string name="ask_other_computer_why">இந்த ஃபோன் தான் இணைந்து செயல்படும் கணினியின் கேள்விகளுக்கு மட்டுமே பதிலளிக்கும். அதற்கு அந்தக் கணினியிலேயே பதிலளிக்கவும்.</string>
     <string name="ask_waits_until">இது %1$s வரை காத்திருக்கும்.</string>
     <string name="ask_yes">ஆம்</string>
     <string name="ask_no">இல்லை</string>
@@ -986,6 +989,7 @@
     <string name="health_choose">தேர்ந்தெடு</string>
     <string name="health_notification_access">அறிவிப்பு அணுகல் அணைக்கப்பட்டுள்ளது, அதனால் FRIDAY Mobile பின்னணியில் செய்வது நின்றுவிட்டது.</string>
     <string name="health_listener_stopped">பின்னணியில் இயங்கும் FRIDAY Mobile பகுதியை Android நிறுத்தியது. அதன் அறிவிப்பு அணுகலை அணைத்து மீண்டும் இயக்கினால் அது தொடங்கும்.</string>
+    <string name="health_questions_access">திரை அணைந்திருக்கும்போது உங்கள் கணினியின் கேள்விகளைப் பெற, அறிவிப்பு அணுகலை அனுமதியுங்கள்.</string>
     <string name="health_texts_receive">குறுஞ்செய்திகள் கணினியை அடைய முடியாது: அவற்றைப் பெற FRIDAY Mobile-க்கு அனுமதி இல்லை.</string>
     <string name="health_texts_send">கணினியிலிருந்து வரும் பதில்களை அனுப்ப முடியாது: குறுஞ்செய்தி அனுப்ப FRIDAY Mobile-க்கு அனுமதி இல்லை.</string>
     <string name="health_contacts">தொடர்புகளைப் படிக்க FRIDAY Mobile-க்கு அனுமதி இல்லை: குறுஞ்செய்திகளில் பெயர்களுக்குப் பதிலாக எண்கள் தெரியும், கணினியால் உங்கள் தொடர்புகளைப் பெற முடியாது.</string>
