@@ -1651,6 +1651,7 @@ private fun LoudHealthCard(
 private fun healthText(problem: HealthProblem): Int = when (problem) {
     HealthProblem.NOTIFICATION_ACCESS -> R.string.health_notification_access
     HealthProblem.QUESTIONS_ACCESS -> R.string.health_questions_access
+    HealthProblem.QUESTIONS_NOTIFICATIONS -> R.string.health_questions_notifications
     HealthProblem.LISTENER_STOPPED -> R.string.health_listener_stopped
     HealthProblem.TEXTS_RECEIVE -> R.string.health_texts_receive
     HealthProblem.TEXTS_SEND -> R.string.health_texts_send

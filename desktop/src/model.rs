@@ -1553,11 +1553,28 @@ fn update_permissions(
     id: &str,
     change: impl FnOnce(&mut DevicePermissions),
 ) -> friday_mobile_core::error::Result<()> {
-    TrustStore::update(state_dir.join(TRUST_FILE), |store| {
-        let mut permissions = store.permissions(id);
+    let (before, after) = TrustStore::update(state_dir.join(TRUST_FILE), |store| {
+        let before = store.permissions(id);
+        let mut permissions = before.clone();
         change(&mut permissions);
-        store.set_permissions(id, permissions)
-    })
+        store.set_permissions(id, permissions.clone())?;
+        Ok((before, permissions))
+    })?;
+    // Audited once the store took it, so a refused change leaves no line; a
+    // log that cannot be written does not undo the change.
+    let events_on = friday_mobile_core::local::config::Config::load()
+        .map(|c| c.events)
+        .unwrap_or(true);
+    let _ = friday_mobile_core::local::events::record_permission_changes(
+        state_dir,
+        events_on,
+        id,
+        &before,
+        &after,
+        "desktop",
+        friday_mobile_core::local::pin::now_unix(),
+    );
+    Ok(())
 }
 
 /// The newest daily server log (`<state>/logs/pocketdesk.<date>.log`,
@@ -2508,6 +2525,38 @@ mod tests {
                 .allows(Capability::Exec),
             "the server reads the same file"
         );
+    }
+
+    /// The desktop's switch audits what it changed, by phone, permission and
+    /// way, and a change the store refused leaves nothing.
+    #[test]
+    fn a_permission_set_here_is_audited_without_content() {
+        use friday_mobile_core::local::events;
+        use friday_mobile_core::protocol::permissions::Capability;
+        let dir = temp_dir("perms-audit");
+        TrustStore::load_or_create(dir.join(TRUST_FILE))
+            .unwrap()
+            .trust_device("a")
+            .unwrap();
+        // Already allowed: nothing changed, nothing logged.
+        set_permission(&dir, "a", Capability::Clipboard, true).unwrap();
+        assert!(events::history(&dir, 10).is_empty());
+        set_permission(&dir, "a", Capability::Exec, true).unwrap();
+        set_ask_first(&dir, "a", true).unwrap();
+        let log = events::history(&dir, 10);
+        assert_eq!(log.len(), 2, "{log:?}");
+        assert!(log.iter().all(|e| e.event == "permission_changed"
+            && e.device_id.as_deref() == Some("a")
+            && e.fields["via"] == "desktop"
+            && e.fields.len() == 3));
+        assert_eq!(log[0].fields["permission"], "exec");
+        assert_eq!(log[0].fields["allowed"], true);
+        assert_eq!(log[1].fields["permission"], "ask_first");
+        // A store that cannot be changed (its file is a folder): no event.
+        let broken = temp_dir("perms-audit-broken");
+        std::fs::create_dir_all(broken.join(TRUST_FILE)).unwrap();
+        assert!(set_permission(&broken, "a", Capability::Exec, true).is_err());
+        assert!(events::history(&broken, 10).is_empty());
     }
 
     #[test]

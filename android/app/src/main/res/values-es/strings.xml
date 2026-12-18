@@ -1004,6 +1004,7 @@
     <string name="health_texts_send">Las respuestas desde el equipo no se pueden enviar: FRIDAY Mobile no tiene permiso para enviar mensajes.</string>
     <string name="health_contacts">FRIDAY Mobile no tiene permiso para leer los contactos: los mensajes muestran números, no nombres, y el equipo no puede recibir tus contactos.</string>
     <string name="health_photos">Las capturas y las fotos no pueden llegar al equipo: FRIDAY Mobile no tiene permiso para ver las fotos.</string>
+    <string name="health_questions_notifications">Para recibir preguntas de tu equipo, permite las notificaciones.</string>
     <string name="health_app_notifications">FRIDAY Mobile no puede mostrar notificaciones, así que los timbres y archivos del equipo pasan desapercibidos.</string>
     <string name="health_control_service">«Control de FRIDAY Mobile» está desactivado en los ajustes de Accesibilidad de Android: el equipo no puede controlar este teléfono, escribir en él, hacerle capturas ni bloquearlo, y lo que copias no se envía por sí solo.</string>
     <string name="health_control_blocked">El equipo no puede controlar este teléfono: la Protección avanzada solo permite servicios de accesibilidad a las herramientas de accesibilidad.</string>

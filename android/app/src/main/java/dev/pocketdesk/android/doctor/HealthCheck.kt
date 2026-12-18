@@ -139,11 +139,11 @@ object HealthCheck {
             // so they would flag every phone that said no to notifications.
             // P2 without the control service offers "Tap to open" as a
             // notification (Q3 review).
-            // A question is offered as a notification, so a paired phone that
-            // may post none drops them (P-1).
             postingFeatures = Prefs.ringFromComputer(ctx) || Prefs.filesInBackground(ctx) ||
-                (Prefs.appsFromComputer(ctx) && !ControlRunner.serviceEnabled(ctx)) ||
-                questionsWantLink(ctx),
+                (Prefs.appsFromComputer(ctx) && !ControlRunner.serviceEnabled(ctx)),
+            // A question is offered as a notification, so a paired phone that
+            // may post none drops them: said gently (P-1), not as a red error.
+            questionsPosting = questionsWantLink(ctx),
             mayPost = NotificationManagerCompat.from(ctx).areNotificationsEnabled(),
             control = control,
             controlService = !control || ControlRunner.serviceEnabled(ctx),
@@ -181,7 +181,7 @@ object HealthCheck {
         HealthProblem.NOTIFICATION_ACCESS, HealthProblem.QUESTIONS_ACCESS, HealthProblem.LISTENER_STOPPED -> PhoneNotificationPrefs.accessSettingsIntent()
         HealthProblem.TEXTS_RECEIVE, HealthProblem.TEXTS_SEND, HealthProblem.CONTACTS, HealthProblem.PHOTOS ->
             BackgroundRunning.appPage(ctx)
-        HealthProblem.APP_NOTIFICATIONS ->
+        HealthProblem.APP_NOTIFICATIONS, HealthProblem.QUESTIONS_NOTIFICATIONS ->
             Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName)
         HealthProblem.CONTROL_SERVICE -> Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
         HealthProblem.CONTROL_BLOCKED, HealthProblem.DOWNLOAD_FOLDER, HealthProblem.SCREENSHOTS_STOPPED,

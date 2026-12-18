@@ -325,6 +325,12 @@ pub fn describe(event: &Event) -> String {
         "phone_unlinked" => "Disconnected".to_string(),
         "phone_paired" => "Paired".to_string(),
         "phone_unpaired" => "Unpaired".to_string(),
+        // An audit line: the permission's name and which way, nothing more.
+        "permission_changed" => format!(
+            "Permission {}: {}",
+            if flag("allowed") { "allowed" } else { "denied" },
+            text(event, "permission").unwrap_or("?")
+        ),
         // Remote revoke: who removed it, by the start of its id.
         "device_removed" => match text(event, "by") {
             Some(by) => format!(
