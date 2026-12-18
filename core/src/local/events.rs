@@ -126,7 +126,11 @@ fn rotated_path(state_dir: &Path) -> PathBuf {
 }
 
 /// Append `event` to the log (the server's side), moving a full log aside
-/// first. Not safe for two writers at once: the server is the only one.
+/// first. The server is the main writer; `friday-mobile permissions` and the
+/// desktop app add a `permission_changed` line from their own process. A line
+/// is one small append, so lines never interleave; the only race is the move
+/// aside of a full log, where an event written at that moment by another
+/// process can be lost (a rare gap in an audit trail, not a corrupt log).
 pub fn append(state_dir: &Path, event: &Event) -> io::Result<()> {
     let path = log_path(state_dir);
     let line = event.to_line() + "\n";
