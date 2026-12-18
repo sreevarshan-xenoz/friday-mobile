@@ -82,35 +82,7 @@ pub fn watch_line(event: &friday_mobile_core::local::events::Event, as_json: boo
 
 /// The name a capability goes by in the API.
 pub fn capability_name(capability: Capability) -> &'static str {
-    match capability {
-        Capability::Input => "input",
-        Capability::Clipboard => "clipboard",
-        Capability::Files => "files",
-        Capability::Audio => "audio",
-        Capability::Mic => "mic",
-        Capability::Power => "power",
-        Capability::Exec => "exec",
-        Capability::Notifications => "notifications",
-        Capability::Texts => "texts",
-        Capability::Links => "links",
-        Capability::Media => "media",
-        Capability::Cast => "cast",
-        Capability::Tasks => "tasks",
-        Capability::Ring => "ring",
-        Capability::Mute => "mute",
-        Capability::AwayLock => "away_lock",
-        Capability::PhoneSound => "phone_sound",
-        Capability::Command => "command",
-        Capability::Browse => "browse",
-        Capability::Dial => "dial",
-        Capability::PhoneActions => "phone_actions",
-        Capability::Peek => "peek",
-        Capability::Ask => "ask",
-        Capability::Notes => "notes",
-        Capability::SharedInput => "keyboard_and_mouse",
-        Capability::Webcam => "webcam",
-        Capability::FridayAsk => "friday_ask",
-    }
+    capability.name()
 }
 
 /// The live sessions the running server reports, if it runs and its report
@@ -1752,15 +1724,29 @@ pub fn permissions_in(
                 detail: format!("{device_id} is not a paired device"),
             });
         }
-        let mut permissions = store.permissions(device_id);
+        let before = store.permissions(device_id);
+        let mut permissions = before.clone();
         for (capability, allowed) in &changes {
             permissions.set(*capability, *allowed);
         }
         store.set_permissions(device_id, permissions.clone())?;
-        Ok(permissions)
+        Ok((before, permissions))
     });
     match result {
-        Ok(permissions) => {
+        Ok((before, permissions)) => {
+            // Audited after the store took it, so a refused change leaves no
+            // line; a log that cannot be written does not undo the change.
+            if let Err(e) = friday_mobile_core::local::events::record_permission_changes(
+                state_dir,
+                crate::events::current_config().events,
+                device_id,
+                &before,
+                &permissions,
+                "cli",
+                friday_mobile_core::local::pin::now_unix(),
+            ) {
+                tracing::warn!(error = %e, "Could not write the permission change to the event log");
+            }
             // A phone's contacts go with its texts, as the desktop app does (P10).
             if changes.contains(&(Capability::Texts, false)) {
                 let _ = friday_mobile_core::local::phone_contacts::forget(state_dir, device_id);
@@ -1993,6 +1979,60 @@ mod tests {
         let kept = friday_mobile_core::local::phone_contacts::read(&dir);
         assert!(!kept.contains_key("phone-a"), "its contacts stayed");
         assert!(kept.contains_key("phone-b"), "another phone's went too");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// An audit line for each permission `permissions` really changed: the
+    /// phone, the permission and the way, nothing else; none for a refused
+    /// call or one that changes nothing.
+    #[test]
+    fn permissions_write_an_audit_event_only_for_a_change_that_was_made() {
+        use friday_mobile_core::local::events;
+        let dir = temp_dir("permissions-audit");
+        let mut store = TrustStore::load_or_create(dir.join(TRUST_FILE)).unwrap();
+        store.trust_device("phone-a").unwrap();
+        let args = |names: &[&str]| names.iter().map(|n| n.to_string()).collect::<Vec<_>>();
+        let audited = || events::history(&dir, 100);
+
+        // Refused: a bad name, a contradiction, nothing given, an unpaired id.
+        permissions_in(&dir, "phone-a", &args(&["nope"]), &[]);
+        permissions_in(&dir, "phone-a", &args(&["ask"]), &args(&["ask"]));
+        permissions_in(&dir, "phone-a", &[], &[]);
+        permissions_in(&dir, "phone-z", &args(&["ask"]), &[]);
+        assert!(audited().is_empty(), "a refused change was logged");
+        // Allowing what is already allowed changes nothing, so says nothing.
+        let (_, code) = permissions_in(&dir, "phone-a", &args(&["clipboard"]), &[]);
+        assert_eq!(code, exit::DONE);
+        assert!(audited().is_empty(), "no change was logged as one");
+
+        // A real change: ask on (off by default), power off (on by default).
+        let (_, code) = permissions_in(&dir, "phone-a", &args(&["ask"]), &args(&["power"]));
+        assert_eq!(code, exit::DONE);
+        let log = audited();
+        assert_eq!(log.len(), 2, "{log:?}");
+        let mut seen: Vec<(String, bool)> = log
+            .iter()
+            .map(|e| {
+                assert_eq!(e.event, "permission_changed");
+                assert_eq!(e.device_id.as_deref(), Some("phone-a"));
+                assert_eq!(e.fields["via"], "cli");
+                (
+                    e.fields["permission"].as_str().unwrap().to_string(),
+                    e.fields["allowed"].as_bool().unwrap(),
+                )
+            })
+            .collect();
+        seen.sort();
+        assert_eq!(
+            seen,
+            vec![("ask".to_string(), true), ("power".to_string(), false)]
+        );
+        // Only the phone, the permission and the way: no content, no secret.
+        for e in &log {
+            let mut keys: Vec<&str> = e.fields.keys().map(String::as_str).collect();
+            keys.sort();
+            assert_eq!(keys, ["allowed", "permission", "via"]);
+        }
         let _ = std::fs::remove_dir_all(&dir);
     }
 

@@ -120,6 +120,40 @@ impl Capability {
         Capability::FridayAsk,
     ];
 
+    /// The name a capability goes by in the local API, the audit events and
+    /// `friday-mobile permissions`.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Input => "input",
+            Self::Clipboard => "clipboard",
+            Self::Files => "files",
+            Self::Audio => "audio",
+            Self::Mic => "mic",
+            Self::Power => "power",
+            Self::Exec => "exec",
+            Self::Notifications => "notifications",
+            Self::Texts => "texts",
+            Self::Links => "links",
+            Self::Media => "media",
+            Self::Cast => "cast",
+            Self::Tasks => "tasks",
+            Self::Ring => "ring",
+            Self::Mute => "mute",
+            Self::AwayLock => "away_lock",
+            Self::PhoneSound => "phone_sound",
+            Self::Command => "command",
+            Self::Browse => "browse",
+            Self::Dial => "dial",
+            Self::PhoneActions => "phone_actions",
+            Self::Peek => "peek",
+            Self::Ask => "ask",
+            Self::Notes => "notes",
+            Self::SharedInput => "keyboard_and_mouse",
+            Self::Webcam => "webcam",
+            Self::FridayAsk => "friday_ask",
+        }
+    }
+
     /// What a device may do when its owner never chose (spec P1): today's
     /// behaviour, except running commands, which a pairing PIN should not
     /// hand out, and locking this computer when it leaves, which only the

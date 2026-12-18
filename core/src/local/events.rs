@@ -13,6 +13,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use super::paths::EVENTS_FILE;
+use crate::protocol::permissions::{Capability, DevicePermissions};
 
 /// Every kind of event, as `docs/local-api.md` lists them.
 pub const KINDS: &[&str] = &[
@@ -37,12 +38,15 @@ pub const KINDS: &[&str] = &[
     "task_started",
     "task_finished",
     "task_refused",
+    "permission_changed",
 ];
 
 /// Whether a hook may be set for `kind`: any event but `hook_ran`, whose
-/// hook would run at every hook's end, its own included.
+/// hook would run at every hook's end, its own included, and
+/// `permission_changed`, which `pocketdesk permissions` and the desktop app
+/// write themselves and so run no hook.
 pub fn hookable(kind: &str) -> bool {
-    KINDS.contains(&kind) && kind != "hook_ran"
+    KINDS.contains(&kind) && kind != "hook_ran" && kind != "permission_changed"
 }
 
 /// The log moves to `events.jsonl.1` at this size.
@@ -144,6 +148,46 @@ pub fn append(state_dir: &Path, event: &Event) -> io::Result<()> {
     }
     let mut file = std::fs::OpenOptions::new().append(true).open(&path)?;
     file.write_all(line.as_bytes())
+}
+
+/// Audit what the owner changed in a phone's permissions, from `pocketdesk
+/// permissions` or the desktop app (`via`: `cli` or `desktop`): one
+/// `permission_changed` event for each permission that differs between
+/// `before` and `after`, with its name and whether it is now allowed, and
+/// the phone's id as every event has. Never any content. Nothing differing
+/// writes nothing, and with the event log off (`events_on` false) nothing
+/// is written. How many events were written.
+pub fn record_permission_changes(
+    state_dir: &Path,
+    events_on: bool,
+    device_id: &str,
+    before: &DevicePermissions,
+    after: &DevicePermissions,
+    via: &str,
+    at: u64,
+) -> io::Result<usize> {
+    if !events_on {
+        return Ok(0);
+    }
+    let changed = Capability::ALL
+        .iter()
+        .filter(|c| before.allows(**c) != after.allows(**c))
+        .map(|c| (c.name(), after.allows(*c)))
+        .chain((before.ask_first != after.ask_first).then_some(("ask_first", after.ask_first)));
+    let mut written = 0;
+    for (permission, allowed) in changed {
+        let event = Event::new(
+            "permission_changed",
+            Some(device_id),
+            at,
+            serde_json::json!({ "permission": permission, "allowed": allowed, "via": via }),
+            Value::Null,
+            EventsDetail::Metadata,
+        );
+        append(state_dir, &event)?;
+        written += 1;
+    }
+    Ok(written)
 }
 
 /// The last `max` events in the log, oldest first: the moved log's, then
@@ -290,6 +334,43 @@ mod tests {
         assert!(meta.fields.get("name").is_none(), "no file name by default");
         let full = file_event(EventsDetail::Full);
         assert_eq!(full.fields.get("name"), Some(&json!("holiday.jpg")));
+    }
+
+    #[test]
+    fn a_permission_change_is_audited_by_name_and_way_alone() {
+        let dir = temp("audit");
+        let before = DevicePermissions::default();
+        let mut after = before.clone();
+        after.set(Capability::Exec, true);
+        after.set(Capability::Texts, false);
+        after.ask_first = true;
+        let n = record_permission_changes(&dir, true, "phone-1", &before, &after, "desktop", 9);
+        assert_eq!(n.unwrap(), 3);
+        let log = history(&dir, 10);
+        assert_eq!(log.len(), 3);
+        let line = log
+            .iter()
+            .find(|e| e.fields["permission"] == "exec")
+            .unwrap()
+            .to_line();
+        assert_eq!(
+            serde_json::from_str::<Value>(&line).unwrap(),
+            json!({"at": 9, "event": "permission_changed", "device_id": "phone-1",
+                   "permission": "exec", "allowed": true, "via": "desktop"})
+        );
+        assert!(log.iter().any(|e| e.fields["permission"] == "ask_first"));
+        // The same again, or the log off: nothing more is written.
+        assert_eq!(
+            record_permission_changes(&dir, true, "phone-1", &after, &after, "cli", 10).unwrap(),
+            0
+        );
+        assert_eq!(
+            record_permission_changes(&dir, false, "phone-1", &before, &after, "cli", 10).unwrap(),
+            0
+        );
+        assert_eq!(history(&dir, 10).len(), 3);
+        assert!(!hookable("permission_changed"));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

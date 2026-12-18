@@ -178,7 +178,10 @@ lists (for example ask, friday_ask, power). Most apply from the phone's next
 packet; input, audio, mic, phone_sound and webcam are fixed when a streaming
 session starts: turning one off ends a running session within about a second,
 turning one on waits for the phone's next session. Denying texts also forgets
-the phone's cached contacts. A name given to both options is refused. Exit
+the phone's cached contacts. A name given to both options is refused. Each
+permission really changed is written to the event log as a
+.B permission_changed
+event, as the desktop app's switches do. Exit
 codes: 0 done, 1 failed (the phone is not paired), 2 bad arguments
 .TP
 .B kick \fITARGET\fR [\-\-json]
