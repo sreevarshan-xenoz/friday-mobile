@@ -76,6 +76,23 @@ class HealthTest {
     }
 
     @Test
+    fun `a phone that denied notifications, with only questions on, gets the gentle card not the red one`() {
+        val questionsOnly = nothingOn.copy(questionsListener = true, listenerAccess = true, listenerConnected = true, questionsPosting = true)
+        assertEquals(listOf(HealthProblem.QUESTIONS_NOTIFICATIONS), Health.problems(questionsOnly))
+        assertTrue(Health.isGentle(HealthProblem.QUESTIONS_NOTIFICATIONS))
+        assertFalse(Health.isGentle(HealthProblem.APP_NOTIFICATIONS))
+        // Allowed to post: nothing to say.
+        assertEquals(emptyList<HealthProblem>(), Health.problems(questionsOnly.copy(mayPost = true)))
+        // Never an update's news, like the other gentle row.
+        assertFalse(Health.notifyAfterUpdate(listOf(HealthProblem.QUESTIONS_NOTIFICATIONS), seen = null, dismissed = null))
+        // A feature that cannot work without posting (ring, files) keeps the red row, once.
+        assertEquals(
+            listOf(HealthProblem.APP_NOTIFICATIONS),
+            Health.problems(questionsOnly.copy(postingFeatures = true)),
+        )
+    }
+
+    @Test
     fun `a gentle row is never an update's news, and a freeze with only questions is told (P-1)`() {
         assertFalse(Health.notifyAfterUpdate(listOf(HealthProblem.QUESTIONS_ACCESS), seen = null, dismissed = null))
         assertTrue(

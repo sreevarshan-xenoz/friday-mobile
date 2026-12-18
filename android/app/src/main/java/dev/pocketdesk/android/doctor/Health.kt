@@ -19,6 +19,14 @@ enum class HealthProblem {
      */
     QUESTIONS_ACCESS,
 
+    /**
+     * Only the questions from the computer (offered as notifications) want
+     * the app to post, and it may not: said gently like [QUESTIONS_ACCESS],
+     * since a phone that said no to notifications may want no questions. The
+     * red [APP_NOTIFICATIONS] stays for features that cannot work without it.
+     */
+    QUESTIONS_NOTIFICATIONS,
+
     /** "Show texts" without RECEIVE_SMS. */
     TEXTS_RECEIVE,
 
@@ -85,6 +93,8 @@ data class HealthSnapshot(
     val cameraStopped: Boolean = false,
     /** Whether a feature that needs to post on the phone is on (ring, files in the background). */
     val postingFeatures: Boolean,
+    /** The questions from the computer (paired, switch on) are offered as notifications, which the app must post. */
+    val questionsPosting: Boolean = false,
     val mayPost: Boolean,
     val control: Boolean,
     val controlService: Boolean,
@@ -122,7 +132,12 @@ object Health {
         if (s.photoFeatures && !s.photoAccess) add(HealthProblem.PHOTOS)
         if (s.screenshotsStopped) add(HealthProblem.SCREENSHOTS_STOPPED)
         if (s.cameraStopped) add(HealthProblem.CAMERA_STOPPED)
-        if (s.postingFeatures && !s.mayPost) add(HealthProblem.APP_NOTIFICATIONS)
+        if (s.postingFeatures && !s.mayPost) {
+            add(HealthProblem.APP_NOTIFICATIONS)
+        } else if (s.questionsPosting && !s.mayPost) {
+            // Questions alone (P-1): a gentle row, not the red error.
+            add(HealthProblem.QUESTIONS_NOTIFICATIONS)
+        }
         if (s.control && !s.controlService) {
             add(if (s.advancedProtection) HealthProblem.CONTROL_BLOCKED else HealthProblem.CONTROL_SERVICE)
         }
@@ -161,7 +176,8 @@ object Health {
     }
 
     /** A row Home says quietly, apart from the red card; never an update's news (P-1). */
-    fun isGentle(problem: HealthProblem): Boolean = problem == HealthProblem.QUESTIONS_ACCESS
+    fun isGentle(problem: HealthProblem): Boolean =
+        problem == HealthProblem.QUESTIONS_ACCESS || problem == HealthProblem.QUESTIONS_NOTIFICATIONS
 
     private val PAUSED = setOf(HealthProblem.PAUSED_STAY_LINKED_OFF, HealthProblem.PAUSED_ANYWAY)
 

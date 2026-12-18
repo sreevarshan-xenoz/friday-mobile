@@ -1011,6 +1011,7 @@
     <string name="health_texts_send">Replies from the computer can\'t be sent: FRIDAY Mobile isn\'t allowed to send texts.</string>
     <string name="health_contacts">FRIDAY Mobile isn\'t allowed to read contacts: texts show numbers, not names, and the computer can\'t get your contacts.</string>
     <string name="health_photos">Screenshots and photos can\'t reach the computer: FRIDAY Mobile isn\'t allowed to see photos.</string>
+    <string name="health_questions_notifications">To get questions from your computer, allow notifications.</string>
     <string name="health_app_notifications">FRIDAY Mobile can\'t show notifications, so rings and files from the computer go unseen.</string>
     <string name="health_control_service">\"FRIDAY Mobile control\" is off in Android\'s Accessibility settings: the computer can\'t control this phone, type on it, take screenshots of it or lock it, and copies are not sent by themselves.</string>
     <string name="health_control_blocked">The computer can\'t control this phone: Advanced Protection allows Accessibility services only to accessibility tools.</string>
