@@ -44,9 +44,15 @@ object HealthCheck {
      * Whether any feature that runs on the notification listener's ticks is
      * on. Answering notifications needs forwarding on as well, so forwarding
      * covers it; texts shown on the computer wait there to be sent again.
+     * Yes/No questions from the computer count too (on by default): with
+     * the screen off they arrive only while the link is kept (P-1).
      */
     fun listenerFeatures(ctx: Context): Boolean =
-        PhoneNotificationPrefs.enabled(ctx) ||
+        StayLinked.questionsNeedLink(
+            questions = Prefs.questionsFromComputer(ctx),
+            paired = dev.pocketdesk.android.notify.PhoneLink.target(ctx) != null,
+        ) ||
+            PhoneNotificationPrefs.enabled(ctx) ||
             TextPrefs.show(ctx) ||
             TextPrefs.reply(ctx) ||
             Prefs.clipboardInBackground(ctx) ||

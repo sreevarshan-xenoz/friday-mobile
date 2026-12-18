@@ -54,6 +54,22 @@ class HealthTest {
     }
 
     @Test
+    fun `questions only, without notification access, ask for it (P-1)`() {
+        // Questions count as a listener feature, so with access missing the
+        // health check says so; once granted but stopped it says stopped.
+        val questionsOnly = nothingOn.copy(listenerFeatures = true)
+        assertEquals(listOf(HealthProblem.NOTIFICATION_ACCESS), Health.problems(questionsOnly))
+        assertEquals(
+            listOf(HealthProblem.LISTENER_STOPPED),
+            Health.problems(questionsOnly.copy(listenerAccess = true, listenerConnected = false)),
+        )
+        assertEquals(
+            emptyList<HealthProblem>(),
+            Health.problems(questionsOnly.copy(listenerAccess = true, listenerConnected = true)),
+        )
+    }
+
+    @Test
     fun `listener features without notification access`() {
         val s = healthy.copy(listenerAccess = false, listenerConnected = false)
         // Without access the listener cannot run: one problem, not two.
