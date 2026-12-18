@@ -70,4 +70,16 @@ class AskRuleTest {
         assertEquals(0L, AskRule.millisLeft(expiresUnix = 120, nowMs = 120_000))
         assertEquals(0L, AskRule.millisLeft(expiresUnix = 120, nowMs = 500_000))
     }
+
+    @Test
+    fun `expiry is read from the wall clock and looked at every second at most (P-8)`() {
+        assertEquals(false, AskRule.expired(expiresUnix = 120, nowMs = 119_999))
+        assertEquals(true, AskRule.expired(expiresUnix = 120, nowMs = 120_000))
+        // A phone that slept past the end finds it expired on its next look.
+        assertEquals(true, AskRule.expired(expiresUnix = 120, nowMs = 5_000_000))
+        // Far from the end: a second; near it: no longer than what is left; never a busy loop.
+        assertEquals(1_000L, AskRule.nextLookMs(expiresUnix = 120, nowMs = 0))
+        assertEquals(400L, AskRule.nextLookMs(expiresUnix = 120, nowMs = 119_600))
+        assertEquals(50L, AskRule.nextLookMs(expiresUnix = 120, nowMs = 125_000))
+    }
 }

@@ -46,6 +46,17 @@ object AskRule {
     /** How long the question still waits, in milliseconds; 0 once its time is up (P-8). */
     fun millisLeft(expiresUnix: Long, nowMs: Long): Long = (expiresUnix * 1000 - nowMs).coerceAtLeast(0)
 
+    /** Whether the question's time is up, by the wall clock (P-8). */
+    fun expired(expiresUnix: Long, nowMs: Long): Boolean = nowMs / 1000 >= expiresUnix
+
+    /**
+     * How long to sleep before looking at the clock again (P-8): a coroutine
+     * delay counts the time the CPU runs, not the wall clock, so one long
+     * delay to the expiry would let a phone that slept show buttons past
+     * it. A second at most, less when the end is nearer.
+     */
+    fun nextLookMs(expiresUnix: Long, nowMs: Long): Long = millisLeft(expiresUnix, nowMs).coerceIn(50L, 1_000L)
+
     /** Whether Yes may be said: only behind a lock the phone has. */
     fun mayAnswerYes(deviceSecure: Boolean): Boolean = deviceSecure
 

@@ -128,8 +128,15 @@ class AskActivity : ComponentActivity() {
         val until = DateFormat.getTimeFormat(this).format(Date(expiresUnix * 1000))
         setContent {
             LaunchedEffect(Unit) {
-                delay(AskRule.millisLeft(expiresUnix, System.currentTimeMillis()))
-                timeUp = true
+                // The wall clock, looked at each second (P-8): one long delay
+                // would not count the time the CPU slept.
+                while (!timeUp) {
+                    if (AskRule.expired(expiresUnix, System.currentTimeMillis())) {
+                        timeUp = true
+                    } else {
+                        delay(AskRule.nextLookMs(expiresUnix, System.currentTimeMillis()))
+                    }
+                }
             }
             PocketdeskTheme {
                 Surface(modifier = Modifier.fillMaxSize()) {
@@ -253,12 +260,18 @@ class AskActivity : ComponentActivity() {
         super.onDestroy()
     }
 
-    private fun expired(): Boolean = System.currentTimeMillis() / 1000 >= expiresUnix
+    private fun expired(): Boolean = AskRule.expired(expiresUnix, System.currentTimeMillis())
+
+    override fun onResume() {
+        super.onResume()
+        // Back from a sleep: the clock may be past the end already (P-8).
+        if (expiresUnix > 0 && expired()) timeUp = true
+    }
 
     private fun answer(yes: Boolean) {
         if (sending) return
         if (expired()) {
-            said = getString(R.string.ask_expired)
+            timeUp = true
             return
         }
         if (!yes) return send(yes = false)
@@ -440,7 +453,7 @@ class AskActivity : ComponentActivity() {
         // A prompt can outlive the question (BF3 review).
         if (expired()) {
             sending = false
-            said = getString(R.string.ask_expired)
+            timeUp = true
             return
         }
         sending = true
