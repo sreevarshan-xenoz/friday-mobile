@@ -381,7 +381,7 @@
     <string name="connecting_still">Siguiendo intentándolo… verifica que el equipo esté despierto con FRIDAY Mobile activo.</string>
     <string name="waiting_for_picture">Conectado: esperando la imagen…</string>
     <string name="waiting_for_approval">Si este equipo pide permiso antes de cada sesión, acéptalo allí.</string>
-    <string name="err_session_refused">Este equipo rechazó la sesión. Si pide permiso antes de cada sesión, acéptalo allí; si no, vuelve a emparejar.</string>
+    <string name="err_session_refused">Este equipo rechazó la sesión. Si pide permiso antes de cada sesión, acéptalo allí. ¿Estás fuera de casa y nunca te conectaste a su Wi-Fi? Conéctate una vez a la misma red primero. Si no, vuelve a emparejar.</string>
     <string name="repair_pairing">Emparejar de nuevo</string>
     <string name="session_menu">Menú de sesión</string>
     <string name="pair_link_title">Emparejando con %1$s…</string>
