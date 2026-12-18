@@ -999,6 +999,7 @@
     <string name="health_choose">Elegir</string>
     <string name="health_notification_access">El acceso a las notificaciones está desactivado, así que lo que FRIDAY Mobile hace en segundo plano se ha detenido.</string>
     <string name="health_listener_stopped">Android detuvo la parte de FRIDAY Mobile que funciona en segundo plano. Desactivar y volver a activar su acceso a las notificaciones la pone en marcha.</string>
+    <string name="health_questions_access">Para recibir preguntas de tu equipo con la pantalla apagada, permite el acceso a las notificaciones.</string>
     <string name="health_texts_receive">Los mensajes no pueden llegar al equipo: FRIDAY Mobile no tiene permiso para recibirlos.</string>
     <string name="health_texts_send">Las respuestas desde el equipo no se pueden enviar: FRIDAY Mobile no tiene permiso para enviar mensajes.</string>
     <string name="health_contacts">FRIDAY Mobile no tiene permiso para leer los contactos: los mensajes muestran números, no nombres, y el equipo no puede recibir tus contactos.</string>

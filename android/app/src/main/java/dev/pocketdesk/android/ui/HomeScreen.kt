@@ -1539,10 +1539,47 @@ private const val WAKE_WAIT_HOME_S = 90
 /** How long it waits before connecting from outside, where nothing can be seen, in seconds. */
 private const val WAKE_WAIT_AWAY_S = 30
 
-/** D1: what is on in Pocketdesk but cannot work, each with its fix. */
+/**
+ * D1: what is on in Pocketdesk but cannot work, each with its fix. A gentle
+ * row (only the questions want notification access, P-1) is its own plain
+ * card, not part of the red one.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun HealthCard(
+    problems: List<HealthProblem>,
+    onFix: (HealthProblem) -> Unit,
+    onTurnOffControl: () -> Unit,
+    onTurnOnStayLinked: () -> Unit,
+    onChooseFolder: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onAllowBackground: (() -> Unit)?,
+    onNotNow: () -> Unit,
+) {
+    val loud = problems.filterNot { Health.isGentle(it) }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (loud.isNotEmpty()) {
+            LoudHealthCard(
+                loud, onFix, onTurnOffControl, onTurnOnStayLinked, onChooseFolder, onOpenSettings, onAllowBackground, onNotNow,
+            )
+        }
+        problems.filter { Health.isGentle(it) }.forEach { problem ->
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+                    Text(stringResource(healthText(problem)), style = MaterialTheme.typography.bodySmall)
+                    FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                        TextButton(onClick = onNotNow) { Text(stringResource(R.string.health_not_now)) }
+                        TextButton(onClick = { onFix(problem) }) { Text(stringResource(R.string.health_fix)) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun LoudHealthCard(
     problems: List<HealthProblem>,
     onFix: (HealthProblem) -> Unit,
     onTurnOffControl: () -> Unit,
@@ -1613,6 +1650,7 @@ private fun HealthCard(
 
 private fun healthText(problem: HealthProblem): Int = when (problem) {
     HealthProblem.NOTIFICATION_ACCESS -> R.string.health_notification_access
+    HealthProblem.QUESTIONS_ACCESS -> R.string.health_questions_access
     HealthProblem.LISTENER_STOPPED -> R.string.health_listener_stopped
     HealthProblem.TEXTS_RECEIVE -> R.string.health_texts_receive
     HealthProblem.TEXTS_SEND -> R.string.health_texts_send

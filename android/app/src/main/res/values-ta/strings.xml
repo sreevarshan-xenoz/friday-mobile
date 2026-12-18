@@ -989,6 +989,7 @@
     <string name="health_choose">தேர்ந்தெடு</string>
     <string name="health_notification_access">அறிவிப்பு அணுகல் அணைக்கப்பட்டுள்ளது, அதனால் FRIDAY Mobile பின்னணியில் செய்வது நின்றுவிட்டது.</string>
     <string name="health_listener_stopped">பின்னணியில் இயங்கும் FRIDAY Mobile பகுதியை Android நிறுத்தியது. அதன் அறிவிப்பு அணுகலை அணைத்து மீண்டும் இயக்கினால் அது தொடங்கும்.</string>
+    <string name="health_questions_access">திரை அணைந்திருக்கும்போது உங்கள் கணினியின் கேள்விகளைப் பெற, அறிவிப்பு அணுகலை அனுமதியுங்கள்.</string>
     <string name="health_texts_receive">குறுஞ்செய்திகள் கணினியை அடைய முடியாது: அவற்றைப் பெற FRIDAY Mobile-க்கு அனுமதி இல்லை.</string>
     <string name="health_texts_send">கணினியிலிருந்து வரும் பதில்களை அனுப்ப முடியாது: குறுஞ்செய்தி அனுப்ப FRIDAY Mobile-க்கு அனுமதி இல்லை.</string>
     <string name="health_contacts">தொடர்புகளைப் படிக்க FRIDAY Mobile-க்கு அனுமதி இல்லை: குறுஞ்செய்திகளில் பெயர்களுக்குப் பதிலாக எண்கள் தெரியும், கணினியால் உங்கள் தொடர்புகளைப் பெற முடியாது.</string>

@@ -12,6 +12,13 @@ enum class HealthProblem {
     /** Access is granted, but the listener has not connected, even after a rebind was asked. */
     LISTENER_STOPPED,
 
+    /**
+     * Only the questions from the computer (on by default) want the listener,
+     * and notification access is not granted: said gently, apart from the
+     * red card, since the person may want no notification feature (P-1).
+     */
+    QUESTIONS_ACCESS,
+
     /** "Show texts" without RECEIVE_SMS. */
     TEXTS_RECEIVE,
 
@@ -53,6 +60,11 @@ enum class HealthProblem {
 data class HealthSnapshot(
     /** Whether any feature that runs on the notification listener is on. */
     val listenerFeatures: Boolean,
+    /**
+     * The questions from the computer want the listener (paired, switch on).
+     * [listenerFeatures] is every other feature that does.
+     */
+    val questionsListener: Boolean = false,
     /** Whether a feature that needs notification access but not the listener running is on (the phone's media). */
     val accessFeatures: Boolean = false,
     val listenerAccess: Boolean,
@@ -96,6 +108,13 @@ object Health {
             add(HealthProblem.NOTIFICATION_ACCESS)
         } else if (s.listenerFeatures && s.listenerAccess && s.listenerConnected == false) {
             add(HealthProblem.LISTENER_STOPPED)
+        } else if (s.questionsListener) {
+            // Questions alone (P-1): no access is a gentle row, not the red error.
+            if (!s.listenerAccess) {
+                add(HealthProblem.QUESTIONS_ACCESS)
+            } else if (s.listenerConnected == false) {
+                add(HealthProblem.LISTENER_STOPPED)
+            }
         }
         if (s.textsShow && !s.receiveSms) add(HealthProblem.TEXTS_RECEIVE)
         if (s.textsReply && !s.sendSms) add(HealthProblem.TEXTS_SEND)
@@ -110,7 +129,7 @@ object Health {
         if (s.downloadFolderLost) add(HealthProblem.DOWNLOAD_FOLDER)
         // A freeze with the switch on but the service refused is not shown:
         // the app, being opened to see it, starts the service (M1 review).
-        if (s.listenerFeatures && s.frozenRecently) {
+        if ((s.listenerFeatures || s.questionsListener) && s.frozenRecently) {
             if (!s.stayLinked) {
                 add(HealthProblem.PAUSED_STAY_LINKED_OFF)
             } else if (s.frozenWhileLinked) {
@@ -138,8 +157,11 @@ object Health {
     fun notifyAfterUpdate(problems: List<HealthProblem>, seen: String?, dismissed: String?): Boolean {
         val known = names(seen) + names(dismissed)
         // A pause with the screen off is no update's doing (M1 review).
-        return problems.any { it.name !in known && it !in PAUSED }
+        return problems.any { it.name !in known && it !in PAUSED && !isGentle(it) }
     }
+
+    /** A row Home says quietly, apart from the red card; never an update's news (P-1). */
+    fun isGentle(problem: HealthProblem): Boolean = problem == HealthProblem.QUESTIONS_ACCESS
 
     private val PAUSED = setOf(HealthProblem.PAUSED_STAY_LINKED_OFF, HealthProblem.PAUSED_ANYWAY)
 

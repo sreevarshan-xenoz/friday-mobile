@@ -47,11 +47,16 @@ object HealthCheck {
      * Yes/No questions from the computer count too (on by default): with
      * the screen off they arrive only while the link is kept (P-1).
      */
-    fun listenerFeatures(ctx: Context): Boolean =
-        StayLinked.questionsNeedLink(
-            questions = Prefs.questionsFromComputer(ctx),
-            paired = dev.pocketdesk.android.notify.PhoneLink.target(ctx) != null,
-        ) ||
+    fun listenerFeatures(ctx: Context): Boolean = questionsWantLink(ctx) || otherListenerFeatures(ctx)
+
+    /** Whether the questions from the computer want the listener and the kept link (P-1). */
+    fun questionsWantLink(ctx: Context): Boolean = StayLinked.questionsNeedLink(
+        questions = Prefs.questionsFromComputer(ctx),
+        paired = dev.pocketdesk.android.notify.PhoneLink.target(ctx) != null,
+    )
+
+    /** [listenerFeatures] without the questions: what the red health card speaks of. */
+    private fun otherListenerFeatures(ctx: Context): Boolean =
             PhoneNotificationPrefs.enabled(ctx) ||
             TextPrefs.show(ctx) ||
             TextPrefs.reply(ctx) ||
@@ -107,7 +112,8 @@ object HealthCheck {
             Prefs.phoneActionsFromComputer(ctx) || Prefs.keyboardMouseFromComputer(ctx) ||
             (Prefs.copiesByThemselves(ctx) && dev.pocketdesk.android.clip.CopyWatchRule.supported(Build.VERSION.SDK_INT))
         return HealthSnapshot(
-            listenerFeatures = listenerFeatures(ctx),
+            listenerFeatures = otherListenerFeatures(ctx),
+            questionsListener = questionsWantLink(ctx),
             accessFeatures = accessFeatures(ctx),
             listenerAccess = PhoneNotificationPrefs.accessGranted(ctx),
             // Android 10 and older bind no listener on low-RAM phones: nothing to judge.
@@ -133,8 +139,11 @@ object HealthCheck {
             // so they would flag every phone that said no to notifications.
             // P2 without the control service offers "Tap to open" as a
             // notification (Q3 review).
+            // A question is offered as a notification, so a paired phone that
+            // may post none drops them (P-1).
             postingFeatures = Prefs.ringFromComputer(ctx) || Prefs.filesInBackground(ctx) ||
-                (Prefs.appsFromComputer(ctx) && !ControlRunner.serviceEnabled(ctx)),
+                (Prefs.appsFromComputer(ctx) && !ControlRunner.serviceEnabled(ctx)) ||
+                questionsWantLink(ctx),
             mayPost = NotificationManagerCompat.from(ctx).areNotificationsEnabled(),
             control = control,
             controlService = !control || ControlRunner.serviceEnabled(ctx),
@@ -169,7 +178,7 @@ object HealthCheck {
      * download folder is chosen in Pocketdesk's own Settings.
      */
     fun fixIntent(ctx: Context, problem: HealthProblem): Intent? = when (problem) {
-        HealthProblem.NOTIFICATION_ACCESS, HealthProblem.LISTENER_STOPPED -> PhoneNotificationPrefs.accessSettingsIntent()
+        HealthProblem.NOTIFICATION_ACCESS, HealthProblem.QUESTIONS_ACCESS, HealthProblem.LISTENER_STOPPED -> PhoneNotificationPrefs.accessSettingsIntent()
         HealthProblem.TEXTS_RECEIVE, HealthProblem.TEXTS_SEND, HealthProblem.CONTACTS, HealthProblem.PHOTOS ->
             BackgroundRunning.appPage(ctx)
         HealthProblem.APP_NOTIFICATIONS ->

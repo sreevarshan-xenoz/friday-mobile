@@ -1006,6 +1006,7 @@
     <string name="health_choose">Choose</string>
     <string name="health_notification_access">Notification access is off, so what FRIDAY Mobile does in the background has stopped.</string>
     <string name="health_listener_stopped">Android stopped the part of FRIDAY Mobile that runs in the background. Turning its notification access off and on again starts it.</string>
+    <string name="health_questions_access">To get questions from your computer while the screen is off, allow notification access.</string>
     <string name="health_texts_receive">Texts can\'t reach the computer: FRIDAY Mobile isn\'t allowed to receive them.</string>
     <string name="health_texts_send">Replies from the computer can\'t be sent: FRIDAY Mobile isn\'t allowed to send texts.</string>
     <string name="health_contacts">FRIDAY Mobile isn\'t allowed to read contacts: texts show numbers, not names, and the computer can\'t get your contacts.</string>
