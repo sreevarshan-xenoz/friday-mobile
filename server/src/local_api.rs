@@ -1690,6 +1690,105 @@ pub fn run_kick(target: &str, as_json: bool) -> i32 {
     code
 }
 
+/// `pocketdesk permissions`: allow or deny the capabilities named (as
+/// `devices` lists them) for one paired phone, in one write. What to print,
+/// and the exit code.
+pub fn permissions_in(
+    state_dir: &Path,
+    device_id: &str,
+    allow: &[String],
+    deny: &[String],
+) -> (Value, i32) {
+    let mut changes = Vec::new();
+    for (names, allowed) in [(allow, true), (deny, false)] {
+        for name in names {
+            match Capability::ALL
+                .iter()
+                .find(|c| capability_name(**c) == name.trim())
+            {
+                Some(capability) => changes.push((*capability, allowed)),
+                None => {
+                    return (
+                        error(format!("{name} is not a capability")),
+                        exit::BAD_ARGUMENTS,
+                    );
+                }
+            }
+        }
+    }
+    if changes.is_empty() {
+        return (
+            error("nothing to change: give --allow or --deny"),
+            exit::BAD_ARGUMENTS,
+        );
+    }
+    let result = TrustStore::update(state_dir.join(TRUST_FILE), |store| {
+        if !store.trusted_devices().iter().any(|id| id == device_id) {
+            return Err(friday_mobile_core::error::PocketdeskError::Other {
+                detail: format!("{device_id} is not a paired device"),
+            });
+        }
+        let mut permissions = store.permissions(device_id);
+        for (capability, allowed) in &changes {
+            permissions.set(*capability, *allowed);
+        }
+        store.set_permissions(device_id, permissions.clone())?;
+        Ok(permissions)
+    });
+    match result {
+        Ok(permissions) => {
+            let now: serde_json::Map<String, Value> = changes
+                .iter()
+                .map(|(c, _)| {
+                    (
+                        capability_name(*c).to_string(),
+                        json!(permissions.allows(*c)),
+                    )
+                })
+                .collect();
+            (
+                versioned(json!({ "device_id": device_id, "permissions": now })),
+                exit::DONE,
+            )
+        }
+        Err(e) => (error(format!("{e:#}")), exit::FAILED),
+    }
+}
+
+/// [`permissions_in`] on this computer's state folder, printed.
+pub fn run_permissions(device_id: &str, allow: &[String], deny: &[String], as_json: bool) -> i32 {
+    let dir = match crate::state::state_dir() {
+        Ok(dir) => dir,
+        Err(e) => {
+            let out = error(format!("no state folder: {e:#}"));
+            if as_json {
+                print(&out);
+            } else {
+                eprintln!("Error: no state folder: {e:#}");
+            }
+            return exit::FAILED;
+        }
+    };
+    let (out, code) = permissions_in(&dir, device_id, allow, deny);
+    if as_json {
+        print(&out);
+    } else if let Some(reason) = out["error"].as_str() {
+        eprintln!("Error: {reason}");
+    } else if let Some(now) = out["permissions"].as_object() {
+        for (name, allowed) in now {
+            println!(
+                "{name}: {}",
+                if allowed == &json!(true) {
+                    "allowed"
+                } else {
+                    "denied"
+                }
+            );
+        }
+    }
+    code
+}
+
 /// Print `value` as one line of JSON on stdout. A reader that closed the
 /// pipe early (`| head`) is not an error worth a panic.
 pub fn print(value: &Value) {
@@ -1730,6 +1829,51 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         dir
+    }
+
+    #[test]
+    fn permissions_allow_and_deny_by_the_names_devices_lists() {
+        let dir = temp_dir("permissions");
+        let mut store = TrustStore::load_or_create(dir.join(TRUST_FILE)).unwrap();
+        store.trust_device("phone-a").unwrap();
+        let args = |names: &[&str]| names.iter().map(|n| n.to_string()).collect::<Vec<_>>();
+
+        let (out, code) = permissions_in(
+            &dir,
+            "phone-a",
+            &args(&["ask", "friday_ask"]),
+            &args(&["power"]),
+        );
+        assert_eq!(code, exit::DONE, "{out}");
+        assert_eq!(out["permissions"]["ask"], true);
+        assert_eq!(out["permissions"]["power"], false);
+        // The store keeps it: `devices` now says so.
+        let listed = devices(&dir, 0, false).unwrap();
+        let allowed = &listed["devices"][0]["permissions"];
+        assert_eq!(
+            (&allowed["ask"], &allowed["friday_ask"], &allowed["power"]),
+            (&json!(true), &json!(true), &json!(false))
+        );
+
+        // Mistakes are said, and change nothing.
+        assert_eq!(
+            permissions_in(&dir, "phone-a", &args(&["nope"]), &[]).1,
+            exit::BAD_ARGUMENTS
+        );
+        assert_eq!(
+            permissions_in(&dir, "phone-a", &[], &[]).1,
+            exit::BAD_ARGUMENTS
+        );
+        let (out, code) = permissions_in(&dir, "phone-z", &args(&["ask"]), &[]);
+        assert_eq!(code, exit::FAILED);
+        assert!(
+            out["error"]
+                .as_str()
+                .unwrap()
+                .contains("not a paired device"),
+            "{out}"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

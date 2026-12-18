@@ -450,6 +450,23 @@ pub enum Commands {
         #[arg(long)]
         json: bool,
     },
+    /// Allow or deny what a paired phone may do (the Devices page's
+    /// switches), by the names `devices` lists, e.g. `--allow ask --allow
+    /// friday_ask`. Takes effect on the phone's next packet. Exit codes: 0
+    /// done, 1 failed, 2 bad arguments
+    Permissions {
+        /// Device id, as `devices` lists it
+        device_id: String,
+        /// A capability to allow (repeat for several)
+        #[arg(long)]
+        allow: Vec<String>,
+        /// A capability to deny (repeat for several)
+        #[arg(long)]
+        deny: Vec<String>,
+        /// Print the local API's JSON (see docs/local-api.md)
+        #[arg(long)]
+        json: bool,
+    },
     /// Drop a live streaming session (R4 D2): device id, a unique id
     /// prefix of >=6 chars, the peer IP, or "all"
     Kick {

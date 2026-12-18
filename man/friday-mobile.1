@@ -171,6 +171,11 @@ pairs it so for good
 .B unpair [\fIDEVICE\-ID\fR] [\-\-json]
 Remove a paired device from the trust store (all devices if omitted)
 .TP
+.B permissions \fIDEVICE\-ID\fR [\-\-allow \fINAME\fR]... [\-\-deny \fINAME\fR]... [\-\-json]
+Allow or deny what a paired phone may do, by the names
+.B devices
+lists (for example ask, friday_ask, power); it applies from the phone's next packet
+.TP
 .B kick \fITARGET\fR [\-\-json]
 Drop a live streaming session: device id, a unique id prefix of >=6 chars,
 the peer IP, or

@@ -6,7 +6,7 @@ Source: `server/src/local_api.rs`.
 
 ## The rules
 
-These hold for `status`, `devices`, `sent`, `received`, `send`, `link`, `ring`, `quiet`, `clipboard`, `kick`, `pair`, `unpair`, `list` and `relay-ids`. `events` prints many objects, one per line, each following them. Three older commands keep formats of their own: `sessions --json` prints one object per line (one per session), `capabilities --json` the generated report (`docs/capabilities.md`), and `bench --json` the benchmark's record; none of them carries `api`.
+These hold for `status`, `devices`, `sent`, `received`, `send`, `link`, `ring`, `quiet`, `clipboard`, `kick`, `pair`, `unpair`, `permissions`, `list` and `relay-ids`. `events` prints many objects, one per line, each following them. Three older commands keep formats of their own: `sessions --json` prints one object per line (one per session), `capabilities --json` the generated report (`docs/capabilities.md`), and `bench --json` the benchmark's record; none of them carries `api`.
 
 - **One JSON object per run** on stdout, on one line. Logs go to stderr.
 - **Every object carries `"api": 1`.** Within version 1, fields are only ever added, never renamed, removed or given another meaning. A field a script does not know should be ignored.
@@ -209,6 +209,10 @@ Makes a pairing PIN, valid for one phone: `{"api": 1, "pin": "123456", "valid_se
 ### `pocketdesk unpair [DEVICE-ID] --json`
 
 Removes a paired phone, or every one when none is named: `{"api": 1, "unpaired": ["0d7c3a52-…"]}`.
+
+### `pocketdesk permissions DEVICE-ID [--allow NAME]... [--deny NAME]... --json`
+
+Allows or denies what a paired phone may do, by the names `devices` lists under `permissions` (`ask`, `friday_ask`, `power`, ...), in one write; the computer re-reads them for every packet, so it applies at once. It answers with the capabilities changed and what each is now: `{"api": 1, "device_id": "0d7c3a52-…", "permissions": {"ask": true, "power": false}}`. Exit codes: 0 done, 1 failed (the phone is not paired), 2 bad arguments (an unknown name, or neither `--allow` nor `--deny`).
 
 ## The desktop app's own sockets
 

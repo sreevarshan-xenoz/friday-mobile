@@ -292,6 +292,12 @@ async fn run(command: cli::Commands, config: config::Config) -> Result<()> {
             json,
         } => service::pair(pin, grant, someone_else, json).await,
         cli::Commands::Unpair { device_id, json } => service::unpair(device_id, json).await,
+        cli::Commands::Permissions {
+            device_id,
+            allow,
+            deny,
+            json,
+        } => std::process::exit(local_api::run_permissions(&device_id, &allow, &deny, json)),
         cli::Commands::Kick { device, json } => {
             std::process::exit(local_api::run_kick(&device, json))
         }
