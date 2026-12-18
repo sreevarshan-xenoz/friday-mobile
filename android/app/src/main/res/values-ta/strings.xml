@@ -594,6 +594,9 @@
     <string name="settings_links_from_computer_summary">கணினி அனுப்பும் இணைப்பு, அதைத் திறக்கும் அறிவிப்பாகக் காட்டப்படும். அணைத்தால்: அத்தகைய இணைப்புகள் கைவிடப்படும்</string>
     <string name="channel_questions">கணினியிலிருந்து கேள்விகள்</string>
     <string name="ask_from_computer">%1$s இடமிருந்து ஒரு கேள்வி</string>
+    <string name="channel_questions_other">மற்ற கணினிகளிலிருந்து கேள்விகள்</string>
+    <string name="ask_other_computer">%1$s ஒரு கேள்வி கேட்டது; இந்த ஃபோன் அதற்குப் பதிலளிக்காது</string>
+    <string name="ask_other_computer_why">இந்த ஃபோன் தான் இணைந்து செயல்படும் கணினியின் கேள்விகளுக்கு மட்டுமே பதிலளிக்கும். அதற்கு அந்தக் கணினியிலேயே பதிலளிக்கவும்.</string>
     <string name="ask_waits_until">இது %1$s வரை காத்திருக்கும்.</string>
     <string name="ask_yes">ஆம்</string>
     <string name="ask_no">இல்லை</string>

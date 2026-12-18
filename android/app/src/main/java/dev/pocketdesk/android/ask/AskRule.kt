@@ -21,6 +21,14 @@ object AskRule {
         else -> Decision.Offer
     }
 
+    /**
+     * Whether a question from a computer that is not the phone's own gets a
+     * quiet notice (P-3): the phone answers only its own computer's, so the
+     * rest was dropped unseen. Only while it still waits, and with the switch on.
+     */
+    fun otherComputerNotice(on: Boolean, ownComputer: Boolean, expiresUnix: Long, nowUnix: Long): Boolean =
+        on && !ownComputer && nowUnix < expiresUnix
+
     /** Whether Yes may be said: only behind a lock the phone has. */
     fun mayAnswerYes(deviceSecure: Boolean): Boolean = deviceSecure
 

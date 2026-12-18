@@ -601,6 +601,9 @@
     <string name="settings_links_from_computer_summary">Un enlace que envía el equipo aparece como una notificación que lo abre. Desactivado: esos enlaces se descartan</string>
     <string name="channel_questions">Preguntas del equipo</string>
     <string name="ask_from_computer">Una pregunta de %1$s</string>
+    <string name="channel_questions_other">Preguntas de otros equipos</string>
+    <string name="ask_other_computer">%1$s hizo una pregunta que este teléfono no responde</string>
+    <string name="ask_other_computer_why">Este teléfono solo responde preguntas del equipo con el que trabaja. Respóndela en el propio equipo.</string>
     <string name="ask_waits_until">Espera hasta las %1$s.</string>
     <string name="ask_yes">Sí</string>
     <string name="ask_no">No</string>

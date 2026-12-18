@@ -31,4 +31,18 @@ class AskRuleTest {
         assertNull(AskRule.body("""q","answer":"yes""", yes = false))
         assertNull(AskRule.body("", yes = true))
     }
+
+    @Test
+    fun `another computer's question that still waits gets a notice, not an answer box (P-3)`() {
+        assertEquals(true, AskRule.otherComputerNotice(on = true, ownComputer = false, expiresUnix = 120, nowUnix = 100))
+        // Its own computer's is offered, not noticed; off or expired says nothing.
+        assertEquals(false, AskRule.otherComputerNotice(on = true, ownComputer = true, expiresUnix = 120, nowUnix = 100))
+        assertEquals(false, AskRule.otherComputerNotice(on = false, ownComputer = false, expiresUnix = 120, nowUnix = 100))
+        assertEquals(false, AskRule.otherComputerNotice(on = true, ownComputer = false, expiresUnix = 120, nowUnix = 120))
+        // The answer box itself stays the own computer's alone.
+        assertEquals(
+            AskRule.Decision.NotOwnComputer,
+            AskRule.decide(on = true, ownComputer = false, expiresUnix = 120, nowUnix = 100),
+        )
+    }
 }

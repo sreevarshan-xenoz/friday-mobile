@@ -609,6 +609,9 @@
     <string name="settings_links_from_computer_summary">A link the computer sends shows as a notification that opens it. Off: such links are dropped</string>
     <string name="channel_questions">Questions from the computer</string>
     <string name="ask_from_computer">A question from %1$s</string>
+    <string name="channel_questions_other">Questions from other computers</string>
+    <string name="ask_other_computer">%1$s asked a question this phone does not answer</string>
+    <string name="ask_other_computer_why">This phone answers questions only from the computer it works with. Answer it on the computer itself.</string>
     <string name="ask_waits_until">It waits until %1$s.</string>
     <string name="ask_yes">Yes</string>
     <string name="ask_no">No</string>
