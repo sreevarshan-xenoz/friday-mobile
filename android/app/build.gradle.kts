@@ -65,6 +65,13 @@ android {
         // Phone apps tier 2: the interface of the helper process Shizuku starts.
         aidl = true
     }
+
+    // PermissionsAllowListTest reads these two files: a change to either reruns it.
+    testOptions {
+        unitTests.all {
+            it.inputs.files("permissions.allow", "src/main/AndroidManifest.xml")
+        }
+    }
 }
 
 kotlin {

@@ -1,0 +1,62 @@
+# Every permission the app's own AndroidManifest.xml may declare or require:
+# <uses-permission> names and the android:permission of a service, receiver
+# or provider. One per line: NAME | the reason (what needs it). A new
+# permission fails PermissionsAllowListTest until it is listed here with a
+# reason; a listed one that is no longer in the manifest fails it too.
+# Libraries add two more through manifest merge (androidx.core's
+# DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION, Shizuku's API_V23); they are not here.
+
+# --- network
+android.permission.INTERNET | the link to the paired computer (TLS, QUIC, relay)
+android.permission.ACCESS_NETWORK_STATE | Wi-Fi/Ethernet check before camera uploads and kept-folder copies (CameraUploads, KeptFolders)
+android.permission.ACCESS_LOCAL_NETWORK | Android 17+ blocks LAN connections until granted (MainActivity, ConnectionProbe)
+android.permission.CHANGE_NETWORK_STATE | Android 14 asks it (or a similar one) of the connectedDevice foreground service type (LinkKeeperService, WakeHelperService)
+
+# --- foreground services (each type a service declares needs its own permission)
+android.permission.FOREGROUND_SERVICE | all foreground services
+android.permission.FOREGROUND_SERVICE_SPECIAL_USE | SessionForegroundService, CastService (specialUse)
+android.permission.FOREGROUND_SERVICE_MICROPHONE | SessionForegroundService while the mic is shared
+android.permission.FOREGROUND_SERVICE_DATA_SYNC | TransferService
+android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE | LinkKeeperService, WakeHelperService
+android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION | CastService, the phone screen shown on the computer
+android.permission.FOREGROUND_SERVICE_CAMERA | CastService, the back camera shown on the computer
+android.permission.WAKE_LOCK | SessionForegroundService keeps a session alive with the screen off
+
+# --- notifications, alerts, boot
+android.permission.POST_NOTIFICATIONS | every notification (MainActivity asks)
+android.permission.VIBRATE | the talk timer's buzzes and the ring from the computer (PhoneRinger)
+android.permission.USE_FULL_SCREEN_INTENT | the ring from the computer over the lock screen (PhoneRinger)
+android.permission.RECEIVE_BOOT_COMPLETED | HealthReceiver: after a system update, say what stopped working
+android.permission.QUERY_ADVANCED_PROTECTION_MODE | HealthCheck: Advanced Protection limits the control service on Android 17
+
+# --- texts, calls, contacts (each asked only when its switch is turned on)
+android.permission.RECEIVE_SMS | incoming texts shown on the computer (SmsReceiver)
+android.permission.SEND_SMS | replies to texts from the computer (Texts)
+android.permission.READ_CONTACTS | sender names from contacts, and the computer's contact lookup (ContactNames, PhoneActions)
+android.permission.READ_PHONE_STATE | ringing calls shown on the computer (CallWatch)
+android.permission.READ_CALL_LOG | Android passes a call's number to the call listener only with it (CallWatch)
+android.permission.ANSWER_PHONE_CALLS | decline a ringing call from the computer (CallWatch)
+
+# --- photos and videos
+android.permission.READ_MEDIA_IMAGES | new screenshots to the computer (Screenshots), photos for sending
+android.permission.READ_MEDIA_VIDEO | new camera videos to the computer (CameraUploads)
+android.permission.READ_EXTERNAL_STORAGE | the same two, before Android 13 (maxSdkVersion 32)
+android.permission.READ_MEDIA_VISUAL_USER_SELECTED | Android 14+ "selected photos only" handling for the media permissions above (UNSURE: no code names it; see PR notes)
+android.permission.ACCESS_MEDIA_LOCATION | a photo's GPS tags kept when sent, with "Photos keep where they were taken" on (PhotoPlace)
+
+# --- camera, mic, location, biometrics, Bluetooth
+android.permission.CAMERA | scanning a pairing code, a photo the computer asks for, the camera cast
+android.permission.RECORD_AUDIO | sharing the phone's mic and sound with the computer (MainActivity, CastService)
+android.permission.ACCESS_COARSE_LOCATION | "Give my computer my location": the city (PhoneLocation)
+android.permission.ACCESS_FINE_LOCATION | the same, exact, only with "Exact location" on
+android.permission.ACCESS_BACKGROUND_LOCATION | the same while the app is not on screen; never requested by the app, chosen by the owner in Android's settings (PhoneLocationSettings)
+android.permission.USE_BIOMETRIC | Yes to the computer's question takes the fingerprint or screen lock (AskActivity)
+android.permission.BLUETOOTH | the Wear OS watch link on Android 11 and older (maxSdkVersion 30; WatchLinkServer)
+android.permission.BLUETOOTH_CONNECT | the Wear OS watch link on Android 12+ (WatchLinkServer, BluetoothSetting)
+
+# --- permissions a component requires of whoever calls it (android:permission)
+android.permission.BIND_ACCESSIBILITY_SERVICE | ControlService: only Android binds it
+android.permission.BIND_QUICK_SETTINGS_TILE | the five Quick Settings tile services
+android.permission.BIND_NOTIFICATION_LISTENER_SERVICE | PhoneNotificationListener: only Android binds it
+android.permission.BROADCAST_SMS | SmsReceiver: only the system's SMS broadcast reaches it
+android.permission.INTERACT_ACROSS_USERS_FULL | ShizukuProvider: Shizuku's documented setup

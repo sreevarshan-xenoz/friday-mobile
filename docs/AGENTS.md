@@ -8,6 +8,7 @@ Guidance for AI agents working in this repository. Keep it short: it loads into 
 - A change updates the docs it touches (README.md, CONTRIBUTING.md, docs/, `man/`) in the same commit.
 - Never commit anything sensitive: keys, certs, PINs, trust stores, tokens, `.env`, real device ids, MACs or addresses, logs, dumps, editor state. Secrets live in `state_dir()` outside the repo; tests generate throwaways. Stage files by name (never `git add -A`/`.`) and read `git diff --cached` before every commit. If a secret was ever pushed, say so at once instead of rewriting history.
 - Clear throwaways as the last step of the run that made them: a throwaway server keeps only `state/` and `config/`; `%TEMP%` `pd-*`/`ll-*`/`bridge-*` go after tests; a merged PR's worktree, `target/` and `android/app/build` go.
+- A new Android permission (or component `android:permission`) needs a line with its reason in `android/app/permissions.allow`; `PermissionsAllowListTest` fails when the app's manifest and that list differ.
 - Each item gets an entry at the top of `docs/status-history.md`. Current Status below stays a few lines.
 
 ## Build / test / lint
