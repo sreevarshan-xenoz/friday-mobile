@@ -39,7 +39,11 @@ build() {
   export CARGO_TARGET_DIR=target
   # Two builds, as the release does, so the server's zbus features are not
   # unified into the desktop app's.
-  cargo build --frozen --release --bin friday-mobile --bin friday-mobile-pam-ask
+  # The server without the in-process encoder (`inproc`), as the release's
+  # portable tarball is: it encodes through the `ffmpeg` program, so no libav*
+  # is linked or bound. Arch moves FFmpeg's major often (ffmpeg-next 9.0.0 does
+  # not build against 9.1's headers), and a linked libav* breaks at each one.
+  cargo build --frozen --release -p friday-mobile-server --no-default-features --bin friday-mobile --bin friday-mobile-pam-ask
   cargo build --frozen --release -p friday-mobile-desktop --bin friday-mobile-app --bin friday-mobile-tray
 }
 

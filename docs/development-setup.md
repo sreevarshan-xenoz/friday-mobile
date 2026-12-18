@@ -11,6 +11,12 @@ This guide covers the Rust workspace and the native Android (Kotlin) client.
   in-process): on Debian/Ubuntu `libavcodec-dev libavdevice-dev
   libavfilter-dev libavformat-dev libavutil-dev libswresample-dev
   libswscale-dev`; on Arch, the `ffmpeg` package ships them.
+  A distro whose FFmpeg is newer than `ffmpeg-next` supports cannot build
+  this: Arch's FFmpeg 9.1 fails (`ffmpeg-sys-next` 9.0.0's bindgen cannot parse
+  `hwcontext_cuda.h` without the CUDA toolkit, and `ffmpeg-next` 9.0.0 does not
+  cover 9.1's new enum values). There build and test the server with
+  `--no-default-features` (it encodes through the `ffmpeg` program), as the AUR
+  package and the release tarball do; CI's Ubuntu builds the default features.
 - The desktop app (`desktop/`, built by `cargo build --workspace`) needs no
   extra packages: eframe loads X11/Wayland at runtime, and its Linux tray is a
   StatusNotifierItem over D-Bus (`ksni`, no GTK).
