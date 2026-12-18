@@ -381,7 +381,7 @@
     <string name="err_host_unreachable">Nothing answered on that address. Is FRIDAY Mobile running on the computer?</string>
     <string name="err_timeout">The computer took too long to answer. Make sure it is awake and reachable.</string>
     <string name="err_lan_only">Not reachable on this network, and this computer has no saved internet identity yet. Connect once from the same network first.</string>
-    <string name="err_trust_mismatch">Security credentials no longer match this computer. Pair again to continue.</string>
+    <string name="err_trust_mismatch">Something at this computer\'s address answered with a different security key. If you are not on the same network as the computer, connect there or wait; if you are, pair again.</string>
     <string name="err_pairing_declined">The computer declined pairing: the PIN was wrong or expired.</string>
     <string name="err_link_dropped">The connection to the computer dropped. It may have slept or left the network.</string>
     <string name="err_generic">Something went wrong reaching the computer.</string>

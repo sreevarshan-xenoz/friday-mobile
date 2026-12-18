@@ -44,8 +44,11 @@ fun humanizeError(raw: String): Int {
 /** Does this failure call for the "pair again" escape hatch? */
 fun errorSuggestsRepair(raw: String): Boolean {
     val l = raw.lowercase()
+    // A changed key first: the race of roads joins the home road's words
+    // with the internet road's, which may be a closed handshake (P-2).
+    if (KEY_CHANGED_RAW in l || KEY_CHANGED_REASON in l) return true
     if (HANDSHAKE_CLOSED in l) return false
-    return KEY_CHANGED_RAW in l || "certificate" in l || "untrusted" in l || "handshake" in l ||
+    return "certificate" in l || "untrusted" in l || "handshake" in l ||
         "declined" in l || PIN.containsMatchIn(l) || "session refused" in l || "not paired" in l
 }
 
@@ -68,6 +71,22 @@ const val KEY_CHANGED_REASON = "certificate changed: this computer's key no long
  * as the internet road's timeout to say so. Null for any other answer.
  */
 fun keyChangedReason(identity: String?): String? = if (identity == "changed") KEY_CHANGED_REASON else null
+
+/**
+ * Once the session screen says the key changed, the dial still running
+ * behind it must not paint over that card (P-2): a late Up or another Down
+ * is ignored until the person acts (Retry puts the status back to Connecting).
+ */
+object KeyChangedCard {
+    fun shown(current: dev.pocketdesk.android.stream.StreamStatus): Boolean =
+        current is dev.pocketdesk.android.stream.StreamStatus.Down && current.reason == KEY_CHANGED_REASON
+
+    /** The status after [incoming] is reported while [current] is on screen. */
+    fun accept(
+        current: dev.pocketdesk.android.stream.StreamStatus,
+        incoming: dev.pocketdesk.android.stream.StreamStatus,
+    ): dev.pocketdesk.android.stream.StreamStatus = if (shown(current)) current else incoming
+}
 
 /** "pin" as a word, not inside "ping", "mapping" or "stopping". */
 private val PIN = Regex("""\bpin\b""")

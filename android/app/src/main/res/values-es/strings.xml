@@ -372,7 +372,7 @@
     <string name="err_host_unreachable">Nadie respondió en esa dirección. ¿Está FRIDAY Mobile activo en el equipo?</string>
     <string name="err_timeout">El equipo tardó demasiado en responder. Asegúrate de que esté despierto y accesible.</string>
     <string name="err_lan_only">No es alcanzable en esta red y este equipo aún no tiene identidad de internet guardada. Conéctate primero desde la misma red.</string>
-    <string name="err_trust_mismatch">Las credenciales de seguridad ya no coinciden con este equipo. Vuelve a emparejar para continuar.</string>
+    <string name="err_trust_mismatch">Algo en la dirección de este equipo respondió con una clave de seguridad distinta. Si no estás en la misma red que el equipo, conéctate allí o espera; si lo estás, vuelve a emparejar.</string>
     <string name="err_pairing_declined">El equipo rechazó el emparejamiento: el PIN era incorrecto o expiró.</string>
     <string name="err_link_dropped">Se cortó la conexión con el equipo. Puede haberse dormido o salido de la red.</string>
     <string name="err_generic">Algo salió mal al contactar el equipo.</string>

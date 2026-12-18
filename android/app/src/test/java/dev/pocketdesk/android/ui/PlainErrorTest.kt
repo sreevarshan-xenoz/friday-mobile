@@ -1,6 +1,8 @@
 package dev.pocketdesk.android.ui
 
 import dev.pocketdesk.android.R
+import dev.pocketdesk.android.stream.StreamStatus
+import dev.pocketdesk.android.stream.StreamTransportKind
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -50,6 +52,39 @@ class PlainErrorTest {
         // A timeout alone stays a timeout, with no Pair again.
         assertEquals(R.string.err_timeout, humanizeError("connect timed out after 10s"))
         assertFalse(errorSuggestsRepair("connect timed out after 10s"))
+    }
+
+    /** Pair again stays offered beside a closed handshake on the other road (P-2). */
+    @Test
+    fun aChangedKeyBesideAClosedHandshakeStillOffersPairAgain() {
+        val raw = "LAN: Certificate for 192.0.2.7:4716 has changed since the last connection. · WAN: tls handshake eof"
+        assertTrue(errorSuggestsRepair(raw))
+        // Without the key-changed words, a closed handshake is still nothing answering.
+        assertFalse(errorSuggestsRepair("LAN: tls handshake eof · WAN: tls handshake eof"))
+        // The words that replace the changed-key reason need no "certificate" in them.
+        assertTrue(errorSuggestsRepair(KEY_CHANGED_REASON))
+        val withoutCertificate = "LAN: has changed since the last connection · WAN: tls handshake eof"
+        assertTrue(errorSuggestsRepair(withoutCertificate))
+    }
+
+    /** The changed-key card is not painted over by the dial behind it (P-2). */
+    @Test
+    fun theChangedKeyCardStaysUntilThePersonActs() {
+        val card = StreamStatus.Down(KEY_CHANGED_REASON)
+        assertTrue(KeyChangedCard.shown(card))
+        // A late Up, another Down, or Connecting from the old dial: ignored.
+        for (late in listOf(
+            StreamStatus.Up(StreamTransportKind.Wan),
+            StreamStatus.Down("LAN: x · WAN: timed out"),
+            StreamStatus.Connecting,
+        )) {
+            assertEquals(card, KeyChangedCard.accept(card, late))
+        }
+        // Any other card gives way as before; Retry resets to Connecting first.
+        val other = StreamStatus.Down("timed out")
+        assertFalse(KeyChangedCard.shown(other))
+        assertEquals(StreamStatus.Connecting, KeyChangedCard.accept(other, StreamStatus.Connecting))
+        assertEquals(StreamStatus.Up(StreamTransportKind.Lan), KeyChangedCard.accept(StreamStatus.Connecting, StreamStatus.Up(StreamTransportKind.Lan)))
     }
 
     /** The compare-only check's answer, as the session screen's reason (P-2). */
