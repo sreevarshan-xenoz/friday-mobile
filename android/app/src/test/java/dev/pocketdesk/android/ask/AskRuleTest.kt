@@ -45,4 +45,11 @@ class AskRuleTest {
             AskRule.decide(on = true, ownComputer = false, expiresUnix = 120, nowUnix = 100),
         )
     }
+
+    @Test
+    fun `the buttons wait only as long as the question does (P-8)`() {
+        assertEquals(20_000L, AskRule.millisLeft(expiresUnix = 120, nowMs = 100_000))
+        assertEquals(0L, AskRule.millisLeft(expiresUnix = 120, nowMs = 120_000))
+        assertEquals(0L, AskRule.millisLeft(expiresUnix = 120, nowMs = 500_000))
+    }
 }

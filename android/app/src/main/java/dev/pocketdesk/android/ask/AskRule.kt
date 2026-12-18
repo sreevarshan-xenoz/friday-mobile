@@ -29,6 +29,9 @@ object AskRule {
     fun otherComputerNotice(on: Boolean, ownComputer: Boolean, expiresUnix: Long, nowUnix: Long): Boolean =
         on && !ownComputer && nowUnix < expiresUnix
 
+    /** How long the question still waits, in milliseconds; 0 once its time is up (P-8). */
+    fun millisLeft(expiresUnix: Long, nowMs: Long): Long = (expiresUnix * 1000 - nowMs).coerceAtLeast(0)
+
     /** Whether Yes may be said: only behind a lock the phone has. */
     fun mayAnswerYes(deviceSecure: Boolean): Boolean = deviceSecure
 

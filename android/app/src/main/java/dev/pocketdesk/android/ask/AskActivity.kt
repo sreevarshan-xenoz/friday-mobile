@@ -27,6 +27,7 @@ import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -48,6 +49,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -70,6 +72,9 @@ class AskActivity : ComponentActivity() {
     // Asking for the lock or sending: the buttons wait (BF3 review: a
     // double tap on Yes opened two prompts).
     private var sending by mutableStateOf(false)
+
+    /** The question's time is up: Yes and No go (P-8). */
+    private var timeUp by mutableStateOf(false)
     private var prompt: CancellationSignal? = null
 
     private lateinit var host: String
@@ -122,6 +127,10 @@ class AskActivity : ComponentActivity() {
         }
         val until = DateFormat.getTimeFormat(this).format(Date(expiresUnix * 1000))
         setContent {
+            LaunchedEffect(Unit) {
+                delay(AskRule.millisLeft(expiresUnix, System.currentTimeMillis()))
+                timeUp = true
+            }
             PocketdeskTheme {
                 Surface(modifier = Modifier.fillMaxSize()) {
                     Column(
@@ -217,6 +226,13 @@ class AskActivity : ComponentActivity() {
                         }
                         if (pinCode != null) {
                             Button(onClick = { finish() }) { Text(stringResource(R.string.approve_pin_done)) }
+                        } else if (timeUp) {
+                            // Nothing left to answer: the buttons go, the words stay.
+                            Text(
+                                stringResource(R.string.ask_expired),
+                                color = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                            )
                         } else Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             OutlinedButton(onClick = { answer(yes = false) }, enabled = !sending) {
                                 Text(stringResource(R.string.ask_no))
